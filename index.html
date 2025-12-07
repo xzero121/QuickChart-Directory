@@ -1,0 +1,3765 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QuickChart Directory</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css">
+  <!-- Leaflet for map pin drop -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- sql.js for SQLite in browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+
+  <style>
+    html, body {
+      overscroll-behavior: none;
+    }
+
+    body {
+      padding: 1rem;
+    }
+
+    /* Header Styles */
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.5rem !important;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    #darkModeToggle, #addFacilityBtn, #bulkAddBtn, #mapViewBtn {
+      width: 38px;
+      height: 38px;
+      border-radius: 4px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+      padding: 0;
+    }
+
+    /* Search Section */
+    .search-section {
+      background-color: #f8f9fa;
+      padding: 1rem;
+      border-radius: .25rem;
+      margin-bottom: 1rem;
+      position: relative;
+    }
+
+    .search-controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .search-controls .form-control {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .location-status {
+      font-size: 0.85rem;
+      color: #6c757d;
+    }
+
+    .location-status.active {
+      color: #198754;
+    }
+
+    .location-status.error {
+      color: #dc3545;
+    }
+
+    /* Facility Cards - Tile Layout */
+    .facility-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .facility-card {
+      background-color: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 0.5rem;
+      padding: 1.25rem;
+      padding-top: 1rem;
+      margin-top: 0.5rem;
+      position: relative;
+      cursor: pointer;
+      transition: box-shadow 0.2s, border-color 0.2s, transform 0.2s;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 180px;
+    }
+
+    .facility-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-color: #0d6efd;
+      transform: translateY(-2px);
+    }
+
+    .facility-card.expanded {
+      border-color: #0d6efd;
+      box-shadow: 0 4px 16px rgba(13, 110, 253, 0.25);
+      grid-column: span 1;
+    }
+
+    @media (min-width: 768px) {
+      .facility-card.expanded {
+        grid-column: span 2;
+      }
+    }
+
+    .facility-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.5rem;
+      gap: 0.5rem;
+    }
+
+    .facility-name-block {
+      flex: 1;
+    }
+
+    .facility-name {
+      font-weight: 600;
+      font-size: 1.1rem;
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    .facility-nickname {
+      display: block;
+      font-size: 0.85rem;
+      font-style: italic;
+      color: #6c757d;
+      margin-top: 0.15rem;
+    }
+
+    .facility-type {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 0.25rem;
+      background-color: #e9ecef;
+      color: #495057;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .facility-type.hospital { background-color: #cfe2ff; color: #084298; }
+    .facility-type.clinic { background-color: #d1e7dd; color: #0f5132; }
+    .facility-type.nursing-home { background-color: #fff3cd; color: #664d03; }
+    .facility-type.urgent-care { background-color: #f8d7da; color: #842029; }
+    .facility-type.dialysis { background-color: #e2d9f3; color: #432874; }
+    .facility-type.mental-health { background-color: #d3d3f0; color: #3d3d7e; }
+    .facility-type.rehab { background-color: #fde2e4; color: #842029; }
+    .facility-type.other { background-color: #e9ecef; color: #495057; }
+
+    .facility-address-block {
+      margin-bottom: 0.5rem;
+      font-size: 0.9rem;
+      color: #6c757d;
+    }
+
+    .facility-address-street {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .facility-address-city {
+      display: block;
+      padding-left: 1.25em;
+    }
+
+    .facility-distance {
+      font-size: 0.85rem;
+      color: #0d6efd;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .facility-details {
+      display: none;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid #dee2e6;
+    }
+
+    .facility-card.expanded .facility-details {
+      display: block;
+    }
+
+    .detail-row {
+      display: flex;
+      align-items: baseline;
+      font-size: 0.9rem;
+      color: #6c757d;
+      margin-bottom: 0.35rem;
+    }
+
+    .detail-label {
+      font-weight: normal;
+      color: #6c757d;
+      white-space: nowrap;
+    }
+
+    .detail-value {
+      color: #6c757d;
+    }
+
+    .detail-value a {
+      color: #0d6efd;
+      text-decoration: none;
+    }
+
+    .detail-value a:hover {
+      text-decoration: underline;
+    }
+
+    .facility-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .facility-actions .btn {
+      flex: 1;
+      min-width: 100px;
+    }
+    
+    /* View Facility Modal */
+    #viewFacilityContent .view-facility-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1rem;
+    }
+    
+    #viewFacilityContent .view-facility-name {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin: 0;
+    }
+    
+    #viewFacilityContent .view-facility-nickname {
+      color: #6c757d;
+      font-style: italic;
+      margin-top: 0.25rem;
+    }
+    
+    #viewFacilityContent .view-facility-section {
+      margin-bottom: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid #dee2e6;
+    }
+    
+    #viewFacilityContent .view-facility-section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+    
+    #viewFacilityContent .view-section-title {
+      font-weight: 600;
+      color: #495057;
+      margin-bottom: 0.5rem;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    [data-bs-theme="dark"] #viewFacilityContent .view-facility-section {
+      border-bottom-color: #444;
+    }
+    
+    [data-bs-theme="dark"] #viewFacilityContent .view-section-title {
+      color: #adb5bd;
+    }
+    
+    /* View Modal Title */
+    .view-modal-title-wrap {
+      flex: 1;
+    }
+    
+    #viewFacilityModal .modal-title {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 0;
+    }
+    
+    .view-modal-nickname {
+      color: #6c757d;
+      font-style: italic;
+      font-size: 0.95rem;
+      margin-top: 0.25rem;
+    }
+    
+    .view-modal-nickname:empty {
+      display: none;
+    }
+
+    /* Notes section */
+    .facility-notes {
+      background-color: #f8f9fa;
+      border-radius: 0.25rem;
+      padding: 0.75rem;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+    }
+
+    /* Multi-input container for phone/door codes */
+    .multi-input-container {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    /* Alternate Entrances - Form */
+    .entrances-section {
+      margin-top: 0.5rem;
+    }
+
+    .entrance-row {
+      margin-bottom: 0.5rem;
+    }
+
+    .entrance-row .form-control {
+      font-size: 0.9rem;
+    }
+
+    /* Dark mode for entrances */
+    [data-bs-theme="dark"] .entrances-section {
+      border-top-color: #444;
+    }
+
+    .multi-input-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .multi-input-row .form-control {
+      flex: 1;
+    }
+
+    .multi-input-row .form-control.value-input {
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .multi-input-row .form-control.desc-input {
+      flex: 1.5;
+      min-width: 150px;
+    }
+
+    .multi-input-row .btn-remove {
+      flex-shrink: 0;
+    }
+
+    /* Detail items with tab-aligned layout */
+    .detail-items {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .detail-item {
+      display: flex;
+      align-items: baseline;
+      font-size: 0.9rem;
+      color: #6c757d;
+    }
+
+    .detail-item .detail-label {
+      font-weight: normal;
+      color: #6c757d;
+      white-space: nowrap;
+      min-width: 120px;
+      display: inline-flex;
+      align-items: baseline;
+    }
+
+    .detail-item .detail-label i {
+      width: 1.2em;
+      margin-right: 0.35rem;
+      text-align: center;
+    }
+
+    .detail-item .detail-value {
+      color: #6c757d;
+    }
+
+    .detail-item .detail-value a {
+      color: #6c757d;
+      text-decoration: none;
+    }
+
+    .detail-item .detail-value a:hover {
+      text-decoration: underline;
+    }
+
+    .detail-section {
+      margin-bottom: 0.5rem;
+    }
+
+    /* Capability badges */
+    .capability-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.5rem;
+    }
+
+    .capability-badge {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 0.75rem;
+      background-color: #e7f1ff;
+      color: #0d6efd;
+      border: 1px solid #b6d4fe;
+      white-space: nowrap;
+    }
+
+    /* Capability autocomplete dropdown */
+    .capability-autocomplete {
+      position: relative;
+    }
+    
+    .capability-suggestions {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-top: none;
+      border-radius: 0 0 0.375rem 0.375rem;
+      max-height: 200px;
+      overflow-y: auto;
+      z-index: 1050;
+      display: none;
+    }
+    
+    .capability-suggestions.show {
+      display: block;
+    }
+    
+    .capability-suggestion {
+      padding: 0.5rem 0.75rem;
+      cursor: pointer;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    
+    .capability-suggestion:last-child {
+      border-bottom: none;
+    }
+    
+    .capability-suggestion:hover,
+    .capability-suggestion.highlighted {
+      background-color: #e9ecef;
+    }
+    
+    .capability-suggestion.add-new {
+      color: #0d6efd;
+      font-style: italic;
+    }
+    
+    /* Selected capabilities chips */
+    .selected-capabilities {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    
+    .selected-capability {
+      font-size: 0.8rem;
+      padding: 0.3rem 0.5rem 0.3rem 0.65rem;
+      border-radius: 1rem;
+      background-color: #0d6efd;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    
+    .selected-capability .remove-cap {
+      cursor: pointer;
+      opacity: 0.7;
+      font-size: 0.9rem;
+      line-height: 1;
+    }
+    
+    .selected-capability .remove-cap:hover {
+      opacity: 1;
+    }
+
+    /* Address autocomplete */
+    .address-autocomplete {
+      position: relative;
+    }
+
+    .address-suggestions {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 1050;
+      background-color: #fff;
+      border: 1px solid #ced4da;
+      border-top: none;
+      border-radius: 0 0 0.25rem 0.25rem;
+      max-height: 250px;
+      overflow-y: auto;
+      display: none;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .address-suggestions.show {
+      display: block;
+    }
+
+    .address-suggestion {
+      padding: 0.6rem 0.75rem;
+      cursor: pointer;
+      border-bottom: 1px solid #eee;
+      font-size: 0.9rem;
+    }
+
+    .address-suggestion:last-child {
+      border-bottom: none;
+    }
+
+    .address-suggestion:hover,
+    .address-suggestion.highlighted {
+      background-color: #e9ecef;
+    }
+
+    .address-suggestion-main {
+      font-weight: 500;
+    }
+
+    .address-suggestion-secondary {
+      font-size: 0.8rem;
+      color: #6c757d;
+      margin-top: 0.15rem;
+    }
+
+    .address-loading {
+      padding: 0.75rem;
+      text-align: center;
+      color: #6c757d;
+    }
+
+    [data-bs-theme="dark"] .address-suggestions {
+      background-color: #2a2a2a;
+      border-color: #444;
+    }
+
+    [data-bs-theme="dark"] .address-suggestion {
+      border-bottom-color: #444;
+    }
+
+    [data-bs-theme="dark"] .address-suggestion:hover,
+    [data-bs-theme="dark"] .address-suggestion.highlighted {
+      background-color: #3a3a3a;
+    }
+
+    [data-bs-theme="dark"] .address-suggestion-secondary {
+      color: #adb5bd;
+    }
+
+    /* Map pin drop */
+    .gps-input-group {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+    }
+
+    .gps-input-group .form-control {
+      flex: 1;
+    }
+
+    .btn-pin-drop {
+      height: 38px;
+      white-space: nowrap;
+    }
+
+    #mapContainer {
+      height: 400px;
+      width: 100%;
+      border-radius: 0.25rem;
+    }
+
+    .map-instructions {
+      font-size: 0.85rem;
+      color: #6c757d;
+      margin-bottom: 0.75rem;
+    }
+
+    .map-coordinates {
+      font-family: monospace;
+      background-color: #f8f9fa;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.25rem;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+    }
+
+    [data-bs-theme="dark"] .map-coordinates {
+      background-color: #2a2a2a;
+    }
+
+    /* EMS Marker */
+    .ems-marker {
+      background: transparent;
+      border: none;
+    }
+
+    .leaflet-container {
+      font-family: inherit;
+    }
+
+    /* Modal Styles */
+    .modal-body .form-label {
+      font-weight: 500;
+    }
+
+    /* Footer */
+    #license {
+      font-size: 0.9rem;
+    }
+
+    #license a {
+      font-weight: bold;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    #license a:hover {
+      text-decoration: underline;
+    }
+
+    #license img.cc-icon {
+      height: 1em !important;
+      margin-left: 3px;
+      vertical-align: baseline;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+      color: #6c757d;
+    }
+
+    .empty-state i {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      opacity: 0.5;
+    }
+
+    /* Loading state */
+    .loading-state {
+      text-align: center;
+      padding: 2rem;
+    }
+
+    /* Overview Map */
+    #overviewMapContainer {
+      height: 500px;
+      border-radius: 0.25rem;
+    }
+
+    .overview-map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    /* Bulk Add */
+    .bulk-add-textarea {
+      font-family: monospace;
+      min-height: 200px;
+    }
+
+    .bulk-preview {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid #dee2e6;
+      border-radius: 0.25rem;
+      padding: 0.5rem;
+    }
+
+    .bulk-preview-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.35rem 0.5rem;
+      border-bottom: 1px solid #eee;
+    }
+
+    .bulk-preview-item:last-child {
+      border-bottom: none;
+    }
+
+    .bulk-preview-item select {
+      width: auto;
+      font-size: 0.85rem;
+      padding: 0.2rem 0.5rem;
+    }
+
+    [data-bs-theme="dark"] .bulk-preview {
+      border-color: #444;
+    }
+
+    [data-bs-theme="dark"] .bulk-preview-item {
+      border-bottom-color: #333;
+    }
+
+    /* Info Needed Tags - positioned at top of card */
+    .info-needed-tags {
+      position: absolute;
+      top: -1px;
+      left: 0.75rem;
+      right: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      transform: translateY(-50%);
+    }
+
+    .info-needed-tag {
+      font-size: 0.65rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 0.25rem;
+      background-color: #fff3cd;
+      color: #664d03;
+      border: 1px solid #ffecb5;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+
+    .info-needed-tag i {
+      font-size: 0.6rem;
+    }
+
+    [data-bs-theme="dark"] .info-needed-tag {
+      background-color: #332701;
+      color: #ffda6a;
+      border-color: #664d03;
+    }
+
+    /* Dark Mode */
+    [data-bs-theme="dark"] {
+      background-color: #121212;
+      color: #e0e0e0;
+    }
+
+    [data-bs-theme="dark"] .search-section {
+      background-color: #1e1e1e;
+      border-color: #333;
+    }
+
+    [data-bs-theme="dark"] .facility-card {
+      background-color: #1e1e1e;
+      border-color: #333;
+    }
+
+    [data-bs-theme="dark"] .facility-card:hover {
+      border-color: #0d6efd;
+    }
+
+    [data-bs-theme="dark"] .facility-type {
+      background-color: #333;
+      color: #e0e0e0;
+    }
+
+    [data-bs-theme="dark"] .facility-type.hospital { background-color: #084298; color: #cfe2ff; }
+    [data-bs-theme="dark"] .facility-type.clinic { background-color: #0f5132; color: #d1e7dd; }
+    [data-bs-theme="dark"] .facility-type.nursing-home { background-color: #664d03; color: #fff3cd; }
+    [data-bs-theme="dark"] .facility-type.urgent-care { background-color: #842029; color: #f8d7da; }
+    [data-bs-theme="dark"] .facility-type.dialysis { background-color: #432874; color: #e2d9f3; }
+    [data-bs-theme="dark"] .facility-type.mental-health { background-color: #3d3d7e; color: #d3d3f0; }
+    [data-bs-theme="dark"] .facility-type.rehab { background-color: #6a2c2c; color: #fde2e4; }
+    [data-bs-theme="dark"] .facility-type.other { background-color: #444; color: #e0e0e0; }
+
+    [data-bs-theme="dark"] .facility-notes {
+      background-color: #2a2a2a;
+    }
+
+    [data-bs-theme="dark"] .detail-item,
+    [data-bs-theme="dark"] .detail-item .detail-label,
+    [data-bs-theme="dark"] .detail-item .detail-value,
+    [data-bs-theme="dark"] .detail-row,
+    [data-bs-theme="dark"] .detail-label,
+    [data-bs-theme="dark"] .detail-value {
+      color: #868e96;
+    }
+
+    [data-bs-theme="dark"] .detail-item i {
+      color: #868e96;
+    }
+
+    [data-bs-theme="dark"] .detail-item .detail-value a,
+    [data-bs-theme="dark"] .detail-value a {
+      color: #868e96;
+    }
+
+    [data-bs-theme="dark"] .capability-badge {
+      background-color: #1e3a5f;
+      color: #6ea8fe;
+      border-color: #3d5a80;
+    }
+    
+    [data-bs-theme="dark"] .capability-suggestions {
+      background-color: #2a2a2a;
+      border-color: #444;
+    }
+    
+    [data-bs-theme="dark"] .capability-suggestion {
+      border-bottom-color: #333;
+    }
+    
+    [data-bs-theme="dark"] .capability-suggestion:hover,
+    [data-bs-theme="dark"] .capability-suggestion.highlighted {
+      background-color: #333;
+    }
+
+    [data-bs-theme="dark"] .facility-nickname {
+      color: #868e96;
+    }
+
+    [data-bs-theme="dark"] .facility-details {
+      border-top-color: #444;
+    }
+
+    [data-bs-theme="dark"] .form-control,
+    [data-bs-theme="dark"] .form-select {
+      background-color: #2a2a2a !important;
+      color: #e0e0e0 !important;
+      border-color: #444 !important;
+    }
+
+    [data-bs-theme="dark"] .modal-content {
+      background-color: #1e1e1e;
+      color: #e0e0e0;
+    }
+
+    [data-bs-theme="dark"] .modal-header,
+    [data-bs-theme="dark"] .modal-footer {
+      border-color: #333;
+    }
+
+    [data-bs-theme="dark"] .btn-close {
+      filter: invert(1);
+    }
+
+    [data-bs-theme="dark"] .alert-secondary {
+      background-color: #2a2a2a;
+      border-color: #444;
+      color: #e0e0e0;
+    }
+
+    [data-bs-theme="dark"] .alert-light {
+      background-color: #1e1e1e;
+      border-color: #333;
+      color: #e0e0e0;
+    }
+
+    /* Copy feedback */
+    .copy-feedback {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1050;
+      display: none;
+    }
+
+    /* Filter and sort row */
+    .filter-sort-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      margin-top: 0.5rem;
+      flex-wrap: wrap;
+    }
+    
+    .filter-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      flex: 1;
+    }
+    
+    .sort-limit-controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-shrink: 0;
+      align-items: center;
+    }
+    
+    .sort-limit-controls .control-label {
+      font-size: 0.75rem;
+      color: #6c757d;
+      white-space: nowrap;
+    }
+    
+    .sort-limit-controls select {
+      width: auto;
+      min-width: 70px;
+    }
+    
+    /* Pagination */
+    .pagination-controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: #f8f9fa;
+      border: 1px solid #dee2e6;
+      border-radius: 0.375rem;
+      margin-bottom: 0.5rem;
+      position: relative;
+      z-index: 10;
+    }
+    
+    .pagination-controls .btn {
+      padding: 0.25rem 0.5rem;
+      font-size: 0.875rem;
+    }
+    
+    .pagination-info {
+      font-size: 0.875rem;
+      color: #6c757d;
+    }
+    
+    [data-bs-theme="dark"] .pagination-controls {
+      background: #2a2a2a;
+      border-color: #444;
+    }
+    
+    [data-bs-theme="dark"] .sort-limit-controls .control-label {
+      color: #adb5bd;
+    }
+
+    .filter-tag {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 0.25rem;
+      cursor: pointer;
+      border: 1px solid #dee2e6;
+      background-color: #fff;
+      transition: all 0.2s;
+    }
+
+    .filter-tag:hover, .filter-tag.active {
+      background-color: #0d6efd;
+      border-color: #0d6efd;
+      color: #fff;
+    }
+
+    [data-bs-theme="dark"] .filter-tag {
+      background-color: #2a2a2a;
+      border-color: #444;
+      color: #e0e0e0;
+    }
+
+    [data-bs-theme="dark"] .filter-tag:hover,
+    [data-bs-theme="dark"] .filter-tag.active {
+      background-color: #0d6efd;
+      border-color: #0d6efd;
+      color: #fff;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 header-bar">
+      <h1 class="m-0">
+        <i class="bi bi-hospital text-primary"></i>
+        QuickChart Directory
+      </h1>
+      <div class="header-controls">
+        <button id="mapViewBtn" class="btn btn-outline-secondary" title="Map view of all facilities">
+          <i class="bi bi-map"></i>
+        </button>
+        <button id="importBtn" class="btn btn-outline-success" title="Import facilities from JSON">
+          <i class="bi bi-upload"></i>
+        </button>
+        <button id="exportBtn" class="btn btn-outline-info" title="Export facilities to JSON">
+          <i class="bi bi-download"></i>
+        </button>
+        <button id="bulkAddBtn" class="btn btn-outline-warning" title="Bulk add facilities">
+          <i class="bi bi-list-check"></i>
+        </button>
+        <button id="addFacilityBtn" class="btn btn-outline-primary" title="Add new facility">
+          <i class="bi bi-plus-lg"></i>
+        </button>
+        <button id="darkModeToggle" class="btn btn-outline-secondary" title="Toggle dark/light mode">
+          <i class="bi bi-moon-fill"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search Section -->
+    <div class="search-section">
+      <div class="search-controls">
+        <input type="text" id="searchInput" class="form-control" placeholder="Search facilities by name, address, or type...">
+        <button id="locationBtn" class="btn btn-outline-primary" title="Use my location">
+          <i class="bi bi-geo-alt-fill"></i>
+        </button>
+        <button id="clearSearchBtn" class="btn btn-outline-secondary" title="Clear search">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div class="filter-sort-row">
+        <div class="filter-tags" id="filterTags">
+          <span class="filter-tag" data-type="">All</span>
+          <span class="filter-tag" data-type="hospital">Hospital</span>
+          <span class="filter-tag" data-type="clinic">Clinic</span>
+          <span class="filter-tag" data-type="nursing-home">Nursing Home</span>
+          <span class="filter-tag" data-type="urgent-care">Urgent Care</span>
+          <span class="filter-tag" data-type="dialysis">Dialysis</span>
+          <span class="filter-tag" data-type="mental-health">Mental Health</span>
+          <span class="filter-tag" data-type="rehab">Rehab</span>
+          <span class="filter-tag" data-type="helipad">Helipad</span>
+          <span class="filter-tag" data-type="other">Other</span>
+        </div>
+        <div class="sort-limit-controls">
+          <label class="control-label">Sort:</label>
+          <select id="sortSelect" class="form-select form-select-sm" title="Sort by">
+            <option value="distance">Distance</option>
+            <option value="alpha-asc">A-Z</option>
+            <option value="alpha-desc">Z-A</option>
+            <option value="recent">Recent</option>
+          </select>
+          <label class="control-label">Show:</label>
+          <select id="limitSelect" class="form-select form-select-sm" title="Per page">
+            <option value="10">10/page</option>
+            <option value="25" selected>25/page</option>
+            <option value="50">50/page</option>
+            <option value="100">100/page</option>
+            <option value="0">All</option>
+          </select>
+        </div>
+      </div>
+      <div id="locationStatus" class="location-status mt-2">
+        <i class="bi bi-geo"></i> <span id="locationText">Click location button to enable distance sorting</span>
+      </div>
+    </div>
+
+    <!-- Facility List -->
+    <div id="facilityList" class="facility-list">
+      <div class="loading-state">
+        <div class="spinner-border text-primary" role="status">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-2">Loading facilities...</p>
+      </div>
+    </div>
+    
+    <!-- Pagination -->
+    <div id="paginationContainer" class="pagination-controls" style="display: none;"></div>
+
+    <!-- Footer -->
+    <div id="license" class="alert alert-light py-1 text-center small" role="alert"
+      xmlns:cc="http://creativecommons.org/ns#" xmlns:dct="http://purl.org/dc/terms/">
+      <a property="dct:title" rel="cc:attributionURL" href="https://xzero121.github.io/QuickChart-Directory/">QuickChart Directory</a> by
+      <span property="cc:attributionName">B. Brown, EMT-B</span> is licensed under
+      <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/?ref=chooser-v1" target="_blank"
+        rel="license noopener noreferrer" style="display:inline-block;">CC BY-NC-ND 4.0
+        <img class="cc-icon" src="https://mirrors.creativecommons.org/presskit/icons/cc.svg?ref=chooser-v1" alt="CC icon">
+        <img class="cc-icon" src="https://mirrors.creativecommons.org/presskit/icons/by.svg?ref=chooser-v1" alt="BY icon">
+        <img class="cc-icon" src="https://mirrors.creativecommons.org/presskit/icons/nc.svg?ref=chooser-v1" alt="NC icon">
+        <img class="cc-icon" src="https://mirrors.creativecommons.org/presskit/icons/nd.svg?ref=chooser-v1" alt="ND icon">
+      </a>
+    </div>
+  </div>
+
+  <!-- Add/Edit Facility Modal -->
+  <div class="modal fade" id="facilityModal" tabindex="-1" aria-labelledby="facilityModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="facilityModalLabel">Add Facility</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="facilityForm">
+            <input type="hidden" id="facilityId">
+            <div class="row">
+              <div class="col-md-8 mb-3">
+                <label for="facilityName" class="form-label">Facility Name *</label>
+                <input type="text" class="form-control" id="facilityName" required>
+              </div>
+              <div class="col-md-4 mb-3">
+                <label for="facilityType" class="form-label">Type *</label>
+                <select class="form-select" id="facilityType" required>
+                  <option value="">Select type...</option>
+                  <option value="hospital">Hospital</option>
+                  <option value="clinic">Clinic</option>
+                  <option value="nursing-home">Nursing Home</option>
+                  <option value="urgent-care">Urgent Care</option>
+                  <option value="dialysis">Dialysis Center</option>
+                  <option value="mental-health">Mental Health</option>
+                  <option value="rehab">Rehabilitation</option>
+                  <option value="helipad">Helipad / Landing Zone</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <div class="col-md-6 mb-3">
+                <label for="facilityNickname" class="form-label">Nickname / Abbreviation</label>
+                <input type="text" class="form-control" id="facilityNickname" placeholder="e.g., County General, St. Mary's">
+                <small class="text-muted">Common name or abbreviation used locally</small>
+              </div>
+              <div class="col-md-6 mb-3">
+                <label class="form-label">Capabilities</label>
+                <div class="capability-autocomplete">
+                  <input type="text" class="form-control" id="capabilityInput" placeholder="Search or add capability..." autocomplete="off">
+                  <div id="capabilitySuggestions" class="capability-suggestions"></div>
+                </div>
+                <div id="selectedCapabilities" class="selected-capabilities mt-2"></div>
+                <input type="hidden" id="facilityCapabilities">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label for="facilityAddress" class="form-label">Address *</label>
+              <div class="address-autocomplete">
+                <input type="text" class="form-control" id="facilityAddress" required placeholder="Start typing an address..." autocomplete="off">
+                <div id="addressSuggestions" class="address-suggestions"></div>
+              </div>
+              <small class="text-muted">Address lookup powered by OpenStreetMap</small>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Phone Number(s)</label>
+              <div id="phoneContainer" class="multi-input-container"></div>
+              <button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="addPhoneField()">
+                <i class="bi bi-plus"></i> Add Phone
+              </button>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Door Code(s)</label>
+              <div id="doorCodeContainer" class="multi-input-container"></div>
+              <div class="d-flex justify-content-between align-items-center mt-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="addDoorCodeField()">
+                  <i class="bi bi-plus"></i> Add Door Code
+                </button>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="noDoorCodeRequired">
+                  <label class="form-check-label small text-muted" for="noDoorCodeRequired">
+                    No door code required
+                  </label>
+                </div>
+              </div>
+              <small class="text-muted d-block mt-1">
+                <i class="bi bi-lightbulb"></i> Tip: Use <code>MMYY</code> for auto-rotating codes (e.g., "1234MMYY" becomes "12341224" in Dec 2024)
+              </small>
+            </div>
+            
+            <!-- GPS Entrances Section -->
+            <div class="entrances-section">
+              <label class="form-label"><i class="bi bi-geo-alt"></i> GPS Entrance(s)</label>
+              <div id="entrancesContainer"></div>
+              <button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="addEntranceField()">
+                <i class="bi bi-plus"></i> Add Entrance
+              </button>
+              <small class="text-muted d-block mt-1">First entrance defaults to "EMS Entrance". Add more for facilities with multiple entry points.</small>
+            </div>
+            
+            <div class="mb-3">
+              <label for="facilityNotes" class="form-label">Notes</label>
+              <textarea class="form-control" id="facilityNotes" rows="3" placeholder="Parking info, special instructions..."></textarea>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger me-auto" id="deleteFacilityBtn" style="display: none;">
+            <i class="bi bi-trash"></i> Delete
+          </button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="saveFacilityBtn">Save Facility</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Facility Modal (for desktop/tablet) -->
+  <div class="modal fade" id="viewFacilityModal" tabindex="-1" aria-labelledby="viewFacilityModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="view-modal-title-wrap">
+            <h4 class="modal-title" id="viewFacilityModalLabel">Facility Details</h4>
+            <div class="view-modal-nickname" id="viewFacilityNickname"></div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="viewFacilityContent">
+          <!-- Content will be populated by JavaScript -->
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-primary" id="viewFacilityEditBtn">
+            <i class="bi bi-pencil"></i> Edit
+          </button>
+          <button type="button" class="btn btn-info" id="viewFacilityNavigateBtn">
+            <i class="bi bi-compass"></i> Navigate
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Confirm Delete</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p>Are you sure you want to delete this facility? This action cannot be undone.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map Pin Drop Modal -->
+  <div class="modal fade" id="mapModal" tabindex="-1" aria-labelledby="mapModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="mapModalLabel"><i class="bi bi-geo-alt"></i> Drop Pin for EMS Entrance</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="map-instructions">
+            <i class="bi bi-info-circle"></i> Click on the map to place a marker at the EMS entrance location. 
+            You can drag the marker to adjust its position.
+          </p>
+          <div class="map-layer-toggle">
+            <button type="button" class="map-layer-btn active" id="mapLayerStreet" onclick="setMapLayer('street')">
+              <i class="bi bi-map"></i> Street
+            </button>
+            <button type="button" class="map-layer-btn" id="mapLayerSatellite" onclick="setMapLayer('satellite')">
+              <i class="bi bi-globe"></i> Satellite
+            </button>
+          </div>
+          <div id="mapContainer"></div>
+          <div class="map-coordinates" id="mapCoordinates">
+            <i class="bi bi-crosshair"></i> Coordinates: <span id="mapCoordsDisplay">Click on map to set location</span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <div class="form-check me-auto">
+            <input class="form-check-input" type="checkbox" id="flagGpsForReview">
+            <label class="form-check-label small" for="flagGpsForReview">
+              <i class="bi bi-flag text-warning"></i> Flag for further review <span class="text-muted">(keeps GPS Unverified)</span>
+            </label>
+          </div>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="confirmPinBtn" disabled>Use This Location</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overview Map Modal -->
+  <div class="modal fade" id="overviewMapModal" tabindex="-1" aria-labelledby="overviewMapModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="overviewMapModalLabel"><i class="bi bi-map"></i> Facility Map</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="map-layer-toggle mb-2">
+            <button type="button" class="map-layer-btn active" id="overviewLayerStreet" onclick="setOverviewMapLayer('street')">
+              <i class="bi bi-map"></i> Street
+            </button>
+            <button type="button" class="map-layer-btn" id="overviewLayerSatellite" onclick="setOverviewMapLayer('satellite')">
+              <i class="bi bi-globe"></i> Satellite
+            </button>
+          </div>
+          <div id="overviewMapContainer"></div>
+          <div class="overview-map-legend">
+            <span class="legend-item"><span class="legend-dot" style="background-color: #0d6efd;"></span> Hospital</span>
+            <span class="legend-item"><span class="legend-dot" style="background-color: #198754;"></span> Clinic</span>
+            <span class="legend-item"><span class="legend-dot" style="background-color: #ffc107;"></span> Nursing Home</span>
+            <span class="legend-item"><span class="legend-dot" style="background-color: #dc3545;"></span> Urgent Care</span>
+            <span class="legend-item"><span class="legend-dot" style="background-color: #6f42c1;"></span> Dialysis</span>
+            <span class="legend-item"><span class="legend-dot" style="background-color: #6610f2;"></span> Mental Health</span>
+            <span class="legend-item"><span class="legend-dot" style="background-color: #d63384;"></span> Rehab</span>
+            <span class="legend-item"><span class="legend-dot" style="background-color: #6c757d;"></span> Other</span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Add Modal -->
+  <div class="modal fade" id="bulkAddModal" tabindex="-1" aria-labelledby="bulkAddModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="bulkAddModalLabel"><i class="bi bi-list-check"></i> Bulk Add Facilities</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="bulkAddInput" class="form-label">Enter facility names (one per line)</label>
+            <textarea class="form-control bulk-add-textarea" id="bulkAddInput" rows="8" placeholder="Memorial Hospital&#10;City Medical Center&#10;County General Hospital&#10;St. Mary's Clinic"></textarea>
+            <small class="text-muted">Enter each facility name on a new line. You can edit details after adding.</small>
+          </div>
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label for="bulkDefaultType" class="form-label">Default Type</label>
+              <select class="form-select" id="bulkDefaultType">
+                <option value="hospital">Hospital</option>
+                <option value="clinic">Clinic</option>
+                <option value="nursing-home">Nursing Home</option>
+                <option value="urgent-care">Urgent Care</option>
+                <option value="dialysis">Dialysis Center</option>
+                <option value="mental-health">Mental Health</option>
+                <option value="rehab">Rehabilitation</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+              <button type="button" class="btn btn-outline-primary w-100" onclick="previewBulkAdd()">
+                <i class="bi bi-eye"></i> Preview
+              </button>
+            </div>
+          </div>
+          <div id="bulkPreviewContainer" style="display: none;">
+            <label class="form-label">Preview <span id="bulkPreviewCount" class="badge bg-primary">0</span></label>
+            <div class="bulk-preview" id="bulkPreviewList"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="bulkAddConfirmBtn" onclick="confirmBulkAdd()" disabled>
+            <i class="bi bi-plus-lg"></i> Add Facilities
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Copy Feedback Toast -->
+  <div class="copy-feedback alert alert-success" id="copyFeedback">
+    <i class="bi bi-check-circle"></i> <span id="feedbackText">Copied to clipboard!</span>
+  </div>
+
+  <!-- Hidden file input for import -->
+  <input type="file" id="importFile" accept=".json" style="display: none;">
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    // --- Constants ---
+    const DB_NAME = 'QuickChartDirectory';
+    const DB_VERSION = 1;
+
+    // --- Global State ---
+    let db = null;
+    let userLocation = null;
+    let currentFilter = '';
+    let currentSort = 'distance';
+    let currentLimit = 25;
+    let currentPage = 1;
+    let facilities = [];
+    let facilityModal = null;
+    let viewFacilityModal = null;
+    let currentViewingFacilityId = null;
+    let confirmModal = null;
+    let mapModal = null;
+    let map = null;
+    let mapMarker = null;
+    let selectedMapCoords = null;
+    let facilityToDelete = null;
+    let overviewMapModal = null;
+    let overviewMap = null;
+    let bulkAddModal = null;
+    let bulkFacilitiesToAdd = [];
+
+    // --- Initialization ---
+    document.addEventListener('DOMContentLoaded', async function() {
+      initializeDarkMode();
+      await initializeDatabase();
+      initializeModals();
+      attachEventListeners();
+      await loadFacilities();
+      requestUserLocation();
+    });
+
+    // --- Dark Mode ---
+    function initializeDarkMode() {
+      const darkModeToggle = document.getElementById('darkModeToggle');
+      const isDarkMode = localStorage.getItem('darkMode') === 'true';
+
+      if (isDarkMode) {
+        document.documentElement.setAttribute('data-bs-theme', 'dark');
+        darkModeToggle.innerHTML = '<i class="bi bi-sun-fill"></i>';
+      } else {
+        document.documentElement.setAttribute('data-bs-theme', 'light');
+        darkModeToggle.innerHTML = '<i class="bi bi-moon-fill"></i>';
+      }
+
+      darkModeToggle.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-bs-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+
+        document.documentElement.setAttribute('data-bs-theme', newTheme);
+        darkModeToggle.innerHTML = newTheme === 'dark' 
+          ? '<i class="bi bi-sun-fill"></i>' 
+          : '<i class="bi bi-moon-fill"></i>';
+        localStorage.setItem('darkMode', newTheme === 'dark');
+      });
+    }
+
+    // --- Database ---
+    async function initializeDatabase() {
+      try {
+        const SQL = await initSqlJs({
+          locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${file}`
+        });
+
+        // Try to load existing database from localStorage
+        const savedDb = localStorage.getItem(DB_NAME);
+        if (savedDb) {
+          const uint8Array = new Uint8Array(JSON.parse(savedDb));
+          db = new SQL.Database(uint8Array);
+        } else {
+          db = new SQL.Database();
+          createTables();
+        }
+      } catch (error) {
+        console.error('Error initializing database:', error);
+        showFeedback('Error loading database', 'danger');
+      }
+    }
+
+    function createTables() {
+      db.run(`
+        CREATE TABLE IF NOT EXISTS facilities (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          type TEXT NOT NULL,
+          address TEXT NOT NULL,
+          phone TEXT,
+          door_code TEXT,
+          latitude REAL,
+          longitude REAL,
+          notes TEXT,
+          nickname TEXT,
+          capabilities TEXT,
+          gps_confirmed INTEGER DEFAULT 0,
+          no_door_code_required INTEGER DEFAULT 0,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      
+      // Entrances table for facilities with multiple entrances
+      db.run(`
+        CREATE TABLE IF NOT EXISTS entrances (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          facility_id INTEGER NOT NULL,
+          name TEXT NOT NULL,
+          door_code TEXT,
+          latitude REAL,
+          longitude REAL,
+          notes TEXT,
+          needs_review INTEGER DEFAULT 0,
+          FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE
+        )
+      `);
+      saveDatabase();
+    }
+
+    function saveDatabase() {
+      try {
+        const data = db.export();
+        const arr = Array.from(data);
+        localStorage.setItem(DB_NAME, JSON.stringify(arr));
+      } catch (error) {
+        console.error('Error saving database:', error);
+      }
+    }
+
+    // Reset database (accessible via console: resetDatabase())
+    window.resetDatabase = function() {
+      if (confirm('This will delete ALL facilities. Are you sure?')) {
+        localStorage.removeItem(DB_NAME);
+        location.reload();
+      }
+    };
+
+    // --- Modals ---
+    function initializeModals() {
+      facilityModal = new bootstrap.Modal(document.getElementById('facilityModal'));
+      viewFacilityModal = new bootstrap.Modal(document.getElementById('viewFacilityModal'));
+      confirmModal = new bootstrap.Modal(document.getElementById('confirmModal'));
+      mapModal = new bootstrap.Modal(document.getElementById('mapModal'));
+      overviewMapModal = new bootstrap.Modal(document.getElementById('overviewMapModal'));
+      bulkAddModal = new bootstrap.Modal(document.getElementById('bulkAddModal'));
+
+      // Initialize map when modal is shown
+      document.getElementById('mapModal').addEventListener('shown.bs.modal', initializeMap);
+      
+      // Initialize overview map when modal is shown
+      document.getElementById('overviewMapModal').addEventListener('shown.bs.modal', initializeOverviewMap);
+      
+      // View facility modal buttons
+      document.getElementById('viewFacilityEditBtn').addEventListener('click', () => {
+        viewFacilityModal.hide();
+        openFacilityModal(currentViewingFacilityId);
+      });
+      
+      document.getElementById('viewFacilityNavigateBtn').addEventListener('click', () => {
+        navigateTo(currentViewingFacilityId);
+      });
+      
+      // Confirm pin button
+      document.getElementById('confirmPinBtn').addEventListener('click', confirmPinLocation);
+      
+      // Reset bulk add when modal is closed
+      document.getElementById('bulkAddModal').addEventListener('hidden.bs.modal', resetBulkAdd);
+    }
+
+    // --- Address Autocomplete ---
+    let addressSuggestionIndex = -1;
+    let currentAddressSuggestions = [];
+
+    function initAddressAutocomplete() {
+      const addressInput = document.getElementById('facilityAddress');
+      const suggestionsContainer = document.getElementById('addressSuggestions');
+
+      addressInput.addEventListener('input', debounce(async (e) => {
+        const query = e.target.value.trim();
+        if (query.length < 3) {
+          hideSuggestions();
+          return;
+        }
+        await searchAddress(query);
+      }, 350));
+
+      addressInput.addEventListener('keydown', (e) => {
+        if (!suggestionsContainer.classList.contains('show')) return;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          addressSuggestionIndex = Math.min(addressSuggestionIndex + 1, currentAddressSuggestions.length - 1);
+          updateHighlight();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          addressSuggestionIndex = Math.max(addressSuggestionIndex - 1, 0);
+          updateHighlight();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (addressSuggestionIndex >= 0 && currentAddressSuggestions[addressSuggestionIndex]) {
+            selectSuggestion(currentAddressSuggestions[addressSuggestionIndex]);
+          }
+        } else if (e.key === 'Escape') {
+          hideSuggestions();
+        }
+      });
+
+      // Hide suggestions when clicking outside
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.address-autocomplete')) {
+          hideSuggestions();
+        }
+      });
+    }
+
+    async function searchAddress(query) {
+      const suggestionsContainer = document.getElementById('addressSuggestions');
+      
+      // Show loading state
+      suggestionsContainer.innerHTML = '<div class="address-loading"><i class="bi bi-search"></i> Searching...</div>';
+      suggestionsContainer.classList.add('show');
+
+      try {
+        // Use Nominatim API (free, no API key required)
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&addressdetails=1&limit=6&countrycodes=us`,
+          {
+            headers: {
+              'Accept': 'application/json',
+              'User-Agent': 'QuickChartDirectory/1.0'
+            }
+          }
+        );
+
+        if (!response.ok) throw new Error('Search failed');
+
+        const results = await response.json();
+        currentAddressSuggestions = results;
+        addressSuggestionIndex = -1;
+
+        if (results.length === 0) {
+          suggestionsContainer.innerHTML = '<div class="address-loading">No results found</div>';
+          return;
+        }
+
+        suggestionsContainer.innerHTML = results.map((result, index) => {
+          const mainText = formatMainAddress(result);
+          const secondaryText = formatSecondaryAddress(result);
+          return `
+            <div class="address-suggestion" data-index="${index}">
+              <div class="address-suggestion-main">${escapeHtml(mainText)}</div>
+              ${secondaryText ? `<div class="address-suggestion-secondary">${escapeHtml(secondaryText)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        // Attach click handlers
+        suggestionsContainer.querySelectorAll('.address-suggestion').forEach(el => {
+          el.addEventListener('click', () => {
+            const idx = parseInt(el.dataset.index);
+            selectSuggestion(currentAddressSuggestions[idx]);
+          });
+        });
+
+      } catch (error) {
+        console.error('Address search error:', error);
+        suggestionsContainer.innerHTML = '<div class="address-loading">Error searching addresses</div>';
+      }
+    }
+
+    function formatMainAddress(result) {
+      const addr = result.address || {};
+      const parts = [];
+      
+      // Street address
+      if (addr.house_number && addr.road) {
+        parts.push(`${addr.house_number} ${addr.road}`);
+      } else if (addr.road) {
+        parts.push(addr.road);
+      } else if (result.display_name) {
+        // Fallback to first part of display name
+        return result.display_name.split(',')[0];
+      }
+      
+      return parts.join(', ') || result.display_name.split(',')[0];
+    }
+
+    function formatSecondaryAddress(result) {
+      const addr = result.address || {};
+      const parts = [];
+      
+      if (addr.city || addr.town || addr.village || addr.municipality) {
+        parts.push(addr.city || addr.town || addr.village || addr.municipality);
+      }
+      if (addr.state) {
+        parts.push(addr.state);
+      }
+      if (addr.postcode) {
+        parts.push(addr.postcode);
+      }
+      
+      return parts.join(', ');
+    }
+
+    function formatFullAddress(result) {
+      const addr = result.address || {};
+      const parts = [];
+      
+      // Street address
+      if (addr.house_number && addr.road) {
+        parts.push(`${addr.house_number} ${addr.road}`);
+      } else if (addr.road) {
+        parts.push(addr.road);
+      }
+      
+      // City, State ZIP
+      const cityStateZip = [];
+      if (addr.city || addr.town || addr.village || addr.municipality) {
+        cityStateZip.push(addr.city || addr.town || addr.village || addr.municipality);
+      }
+      if (addr.state) {
+        cityStateZip.push(addr.state);
+      }
+      if (addr.postcode) {
+        cityStateZip.push(addr.postcode);
+      }
+      
+      if (cityStateZip.length > 0) {
+        parts.push(cityStateZip.join(', '));
+      }
+      
+      return parts.join(', ') || result.display_name;
+    }
+
+    function selectSuggestion(result) {
+      const addressInput = document.getElementById('facilityAddress');
+
+      // Set the formatted address
+      addressInput.value = formatFullAddress(result);
+
+      // Auto-fill GPS coordinates into the first entrance row
+      if (result.lat && result.lon) {
+        const firstEntranceRow = document.querySelector('.entrance-row');
+        if (firstEntranceRow) {
+          firstEntranceRow.querySelector('.entrance-lat').value = parseFloat(result.lat).toFixed(6);
+          firstEntranceRow.querySelector('.entrance-lng').value = parseFloat(result.lon).toFixed(6);
+        }
+      }
+
+      hideSuggestions();
+    }
+
+    function updateHighlight() {
+      const suggestions = document.querySelectorAll('.address-suggestion');
+      suggestions.forEach((el, idx) => {
+        el.classList.toggle('highlighted', idx === addressSuggestionIndex);
+      });
+
+      // Scroll into view if needed
+      if (addressSuggestionIndex >= 0 && suggestions[addressSuggestionIndex]) {
+        suggestions[addressSuggestionIndex].scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function hideSuggestions() {
+      const suggestionsContainer = document.getElementById('addressSuggestions');
+      suggestionsContainer.classList.remove('show');
+      suggestionsContainer.innerHTML = '';
+      currentAddressSuggestions = [];
+      addressSuggestionIndex = -1;
+    }
+
+    // --- Event Listeners ---
+    function attachEventListeners() {
+      // Search
+      document.getElementById('searchInput').addEventListener('input', debounce(() => {
+        currentPage = 1;  // Reset to first page on search
+        renderFacilities();
+      }, 300));
+      document.getElementById('clearSearchBtn').addEventListener('click', clearSearch);
+      
+      // Location
+      document.getElementById('locationBtn').addEventListener('click', requestUserLocation);
+
+      // Address autocomplete
+      initAddressAutocomplete();
+      
+      // Capability autocomplete
+      initCapabilityAutocomplete();
+
+      // Filter tags
+      document.querySelectorAll('.filter-tag').forEach(tag => {
+        tag.addEventListener('click', () => {
+          document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+          tag.classList.add('active');
+          currentFilter = tag.dataset.type;
+          currentPage = 1;  // Reset to first page
+          renderFacilities();
+        });
+      });
+      
+      // Sort select
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        currentSort = e.target.value;
+        currentPage = 1;  // Reset to first page
+        renderFacilities();
+      });
+      
+      // Limit select
+      document.getElementById('limitSelect').addEventListener('change', (e) => {
+        currentLimit = parseInt(e.target.value) || 0;
+        currentPage = 1;  // Reset to first page
+        renderFacilities();
+      });
+      
+      // Set "All" as active by default
+      document.querySelector('.filter-tag[data-type=""]').classList.add('active');
+
+      // Add facility
+      document.getElementById('addFacilityBtn').addEventListener('click', () => openFacilityModal());
+      
+      // Save facility
+      document.getElementById('saveFacilityBtn').addEventListener('click', saveFacility);
+
+      // Delete facility
+      document.getElementById('deleteFacilityBtn').addEventListener('click', () => {
+        const id = document.getElementById('facilityId').value;
+        if (id) {
+          facilityToDelete = parseInt(id);
+          facilityModal.hide();
+          confirmModal.show();
+        }
+      });
+
+      // Confirm delete
+      document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+        if (facilityToDelete) {
+          deleteFacility(facilityToDelete);
+          facilityToDelete = null;
+          confirmModal.hide();
+        }
+      });
+
+      // Import/Export
+      document.getElementById('importBtn').addEventListener('click', () => {
+        document.getElementById('importFile').click();
+      });
+      document.getElementById('importFile').addEventListener('change', importFacilities);
+      document.getElementById('exportBtn').addEventListener('click', exportFacilities);
+      
+      // Map View
+      document.getElementById('mapViewBtn').addEventListener('click', () => {
+        overviewMapModal.show();
+      });
+      
+      // Bulk Add
+      document.getElementById('bulkAddBtn').addEventListener('click', () => {
+        bulkAddModal.show();
+      });
+    }
+
+    // --- Location ---
+    function requestUserLocation() {
+      const statusEl = document.getElementById('locationStatus');
+      const textEl = document.getElementById('locationText');
+
+      if (!navigator.geolocation) {
+        statusEl.classList.add('error');
+        textEl.textContent = 'Geolocation not supported by your browser';
+        return;
+      }
+
+      textEl.textContent = 'Getting your location...';
+      statusEl.classList.remove('active', 'error');
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          userLocation = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          statusEl.classList.add('active');
+          statusEl.classList.remove('error');
+          textEl.textContent = `Location active - sorting by distance`;
+          renderFacilities();
+        },
+        (error) => {
+          statusEl.classList.add('error');
+          statusEl.classList.remove('active');
+          switch (error.code) {
+            case error.PERMISSION_DENIED:
+              textEl.textContent = 'Location access denied';
+              break;
+            case error.POSITION_UNAVAILABLE:
+              textEl.textContent = 'Location unavailable';
+              break;
+            case error.TIMEOUT:
+              textEl.textContent = 'Location request timed out';
+              break;
+            default:
+              textEl.textContent = 'Error getting location';
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+      );
+    }
+
+    // --- Facility CRUD ---
+    async function loadFacilities() {
+      try {
+        // Migrate database if needed (add new columns)
+        migrateDatabase();
+        
+        // Use explicit column names for reliable mapping
+        const results = db.exec(`
+          SELECT id, name, type, address, phone, door_code, latitude, longitude, notes, 
+                 nickname, capabilities, gps_confirmed, no_door_code_required, created_at, updated_at 
+          FROM facilities ORDER BY name
+        `);
+        
+        if (results.length > 0) {
+          const columns = results[0].columns;
+          facilities = results[0].values.map(row => {
+            const facility = {};
+            columns.forEach((col, idx) => {
+              facility[col] = row[idx];
+            });
+            return facility;
+          });
+        } else {
+          facilities = [];
+        }
+        
+        renderFacilities();
+      } catch (error) {
+        console.error('Error loading facilities:', error);
+        showFeedback('Error loading facilities', 'danger');
+      }
+    }
+
+    function migrateDatabase() {
+      try {
+        // Check if columns exist and add if missing
+        const tableInfo = db.exec("PRAGMA table_info(facilities)");
+        if (tableInfo.length > 0) {
+          const columns = tableInfo[0].values.map(col => col[1]);
+          if (!columns.includes('nickname')) {
+            db.run('ALTER TABLE facilities ADD COLUMN nickname TEXT');
+          }
+          if (!columns.includes('capabilities')) {
+            db.run('ALTER TABLE facilities ADD COLUMN capabilities TEXT');
+          }
+          if (!columns.includes('gps_confirmed')) {
+            db.run('ALTER TABLE facilities ADD COLUMN gps_confirmed INTEGER DEFAULT 0');
+          }
+          if (!columns.includes('no_door_code_required')) {
+            db.run('ALTER TABLE facilities ADD COLUMN no_door_code_required INTEGER DEFAULT 0');
+          }
+        }
+        
+        // Create entrances table if it doesn't exist
+        db.run(`
+          CREATE TABLE IF NOT EXISTS entrances (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            facility_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            door_code TEXT,
+            latitude REAL,
+            longitude REAL,
+            notes TEXT,
+            needs_review INTEGER DEFAULT 0,
+            FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE
+          )
+        `);
+        
+        // Add needs_review column if missing
+        try {
+          const entrancesInfo = db.exec('PRAGMA table_info(entrances)');
+          if (entrancesInfo.length > 0) {
+            const entrancesCols = entrancesInfo[0].values.map(row => row[1]);
+            if (!entrancesCols.includes('needs_review')) {
+              db.run('ALTER TABLE entrances ADD COLUMN needs_review INTEGER DEFAULT 0');
+            }
+          }
+        } catch (e) {
+          console.log('Could not check entrances columns:', e);
+        }
+        
+        saveDatabase();
+      } catch (error) {
+        console.error('Migration error:', error);
+      }
+    }
+
+    function renderFacilities() {
+      const container = document.getElementById('facilityList');
+      const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+
+      // Filter facilities
+      let filtered = facilities.filter(f => {
+        const matchesSearch = !searchTerm || 
+          f.name.toLowerCase().includes(searchTerm) ||
+          f.address.toLowerCase().includes(searchTerm) ||
+          f.type.toLowerCase().includes(searchTerm) ||
+          (f.nickname && f.nickname.toLowerCase().includes(searchTerm)) ||
+          (f.capabilities && f.capabilities.toLowerCase().includes(searchTerm)) ||
+          (f.notes && f.notes.toLowerCase().includes(searchTerm));
+        
+        const matchesType = !currentFilter || f.type === currentFilter;
+        
+        return matchesSearch && matchesType;
+      });
+
+      // Sort by distance if location available
+      if (userLocation) {
+        filtered = filtered.map(f => ({
+          ...f,
+          distance: f.latitude && f.longitude 
+            ? calculateDistance(userLocation.lat, userLocation.lng, f.latitude, f.longitude)
+            : Infinity
+        }));
+      }
+      
+      // Apply sort
+      switch (currentSort) {
+        case 'alpha-asc':
+          filtered.sort((a, b) => a.name.localeCompare(b.name));
+          break;
+        case 'alpha-desc':
+          filtered.sort((a, b) => b.name.localeCompare(a.name));
+          break;
+        case 'recent':
+          filtered.sort((a, b) => {
+            const dateA = a.updated_at || a.created_at || '';
+            const dateB = b.updated_at || b.created_at || '';
+            return dateB.localeCompare(dateA);
+          });
+          break;
+        case 'distance':
+        default:
+          if (userLocation) {
+            filtered.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
+          } else {
+            // Fall back to alphabetical if no location
+            filtered.sort((a, b) => a.name.localeCompare(b.name));
+          }
+          break;
+      }
+      
+      // Store total count before pagination
+      const totalCount = filtered.length;
+      
+      // Calculate pagination
+      const totalPages = currentLimit > 0 ? Math.ceil(totalCount / currentLimit) : 1;
+      
+      // Ensure current page is valid
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+      
+      // Apply pagination
+      let paginatedResults = filtered;
+      if (currentLimit > 0) {
+        const startIndex = (currentPage - 1) * currentLimit;
+        paginatedResults = filtered.slice(startIndex, startIndex + currentLimit);
+      }
+
+      // Render
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <i class="bi bi-building"></i>
+            <h5>${facilities.length === 0 ? 'No facilities yet' : 'No matching facilities'}</h5>
+            <p>${facilities.length === 0 
+              ? 'Click the + button to add your first facility' 
+              : 'Try adjusting your search or filter'}</p>
+          </div>
+        `;
+        document.getElementById('paginationContainer').style.display = 'none';
+        return;
+      }
+
+      container.innerHTML = paginatedResults.map(f => createFacilityCard(f)).join('');
+      
+      // Update pagination controls
+      const paginationContainer = document.getElementById('paginationContainer');
+      if (currentLimit > 0 && totalPages > 1) {
+        const startNum = (currentPage - 1) * currentLimit + 1;
+        const endNum = Math.min(currentPage * currentLimit, totalCount);
+        
+        paginationContainer.innerHTML = `
+          <button class="btn btn-outline-secondary btn-sm" onclick="goToPage(1)" ${currentPage === 1 ? 'disabled' : ''} title="First page">
+            <i class="bi bi-chevron-double-left"></i>
+          </button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''} title="Previous page">
+            <i class="bi bi-chevron-left"></i>
+          </button>
+          <span class="pagination-info">
+            ${startNum}-${endNum} of ${totalCount}
+          </span>
+          <button class="btn btn-outline-secondary btn-sm" onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''} title="Next page">
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="goToPage(${totalPages})" ${currentPage === totalPages ? 'disabled' : ''} title="Last page">
+            <i class="bi bi-chevron-double-right"></i>
+          </button>
+        `;
+        paginationContainer.style.display = 'flex';
+      } else {
+        paginationContainer.style.display = 'none';
+      }
+
+      // Attach click handlers
+      container.querySelectorAll('.facility-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (!e.target.closest('button') && !e.target.closest('a')) {
+            const facilityId = parseInt(card.dataset.id);
+            // Use modal on desktop/tablet, expand on mobile
+            if (window.innerWidth >= 768) {
+              openViewFacilityModal(facilityId);
+            } else {
+              card.classList.toggle('expanded');
+            }
+          }
+        });
+      });
+    }
+    
+    function openViewFacilityModal(facilityId) {
+      const facility = facilities.find(f => f.id === facilityId);
+      if (!facility) return;
+      
+      currentViewingFacilityId = facilityId;
+      
+      const typeLabel = getTypeLabel(facility.type);
+      const phonesHtml = renderPhoneNumbers(facility.phone);
+      const doorCodesHtml = renderDoorCodes(facility.door_code);
+      const capabilitiesHtml = renderCapabilities(facility.capabilities);
+      const entrancesHtml = renderEntrances(facility.id, facility.latitude, facility.longitude);
+      const entrances = getEntrancesForFacility(facilityId);
+      
+      // Distance if available
+      let distanceHtml = '';
+      if (facility.distance !== undefined && facility.distance !== Infinity) {
+        distanceHtml = `<span class="text-muted">(${formatDistance(facility.distance)})</span>`;
+      }
+      
+      const content = `
+        <div class="view-facility-header">
+          <span class="facility-type ${facility.type}">${typeLabel}</span>
+        </div>
+        
+        <div class="view-facility-section">
+          <div class="view-section-title"><i class="bi bi-geo-alt"></i> Address</div>
+          <div>${escapeHtml(facility.address)} ${distanceHtml}</div>
+        </div>
+        
+        ${capabilitiesHtml ? `<div class="view-facility-section">${capabilitiesHtml}</div>` : ''}
+        
+        ${phonesHtml ? `<div class="view-facility-section"><div class="view-section-title"><i class="bi bi-telephone"></i> Phone Numbers</div>${phonesHtml}</div>` : ''}
+        
+        ${doorCodesHtml ? `<div class="view-facility-section"><div class="view-section-title"><i class="bi bi-key"></i> Door Codes</div>${doorCodesHtml}</div>` : ''}
+        
+        ${entrancesHtml ? `<div class="view-facility-section"><div class="view-section-title"><i class="bi bi-door-open"></i> Entrances</div>${entrancesHtml}</div>` : ''}
+        
+        ${facility.notes ? `<div class="view-facility-section"><div class="view-section-title"><i class="bi bi-sticky"></i> Notes</div><div class="facility-notes" style="margin-top: 0;">${escapeHtml(facility.notes)}</div></div>` : ''}
+      `;
+      
+      document.getElementById('viewFacilityContent').innerHTML = content;
+      document.getElementById('viewFacilityModalLabel').textContent = facility.name;
+      document.getElementById('viewFacilityNickname').textContent = facility.nickname || '';
+      
+      // Show/hide navigate button based on GPS availability
+      const navigateBtn = document.getElementById('viewFacilityNavigateBtn');
+      if ((entrances.length > 0 && entrances[0].latitude) || (facility.latitude && facility.longitude)) {
+        navigateBtn.style.display = 'inline-block';
+      } else {
+        navigateBtn.style.display = 'none';
+      }
+      
+      viewFacilityModal.show();
+    }
+    
+
+
+    function createFacilityCard(facility) {
+      const typeLabel = getTypeLabel(facility.type);
+      const distanceStr = facility.distance !== undefined && facility.distance !== Infinity
+        ? `<span class="facility-distance">(${formatDistance(facility.distance)})</span>`
+        : '';
+
+      // Parse phones with descriptions (JSON format or legacy comma-separated)
+      const phonesHtml = renderPhoneNumbers(facility.phone);
+      
+      // Parse door codes with descriptions (JSON format or legacy comma-separated)
+      const doorCodesHtml = renderDoorCodes(facility.door_code);
+
+      // Parse capabilities
+      const capabilitiesHtml = renderCapabilities(facility.capabilities);
+
+      // Nickname display - now below name in muted italic
+      const nicknameHtml = facility.nickname 
+        ? `<span class="facility-nickname">${escapeHtml(facility.nickname)}</span>` 
+        : '';
+
+      // Info needed tags
+      const infoNeededTags = getInfoNeededTags(facility);
+
+      return `
+        <div class="facility-card" data-id="${facility.id}">
+          ${infoNeededTags}
+          <div class="facility-header">
+            <div class="facility-name-block">
+              <h5 class="facility-name">${escapeHtml(facility.name)}</h5>
+              ${nicknameHtml}
+            </div>
+            <span class="facility-type ${facility.type}">${typeLabel}</span>
+          </div>
+          <div class="facility-address-block">
+            ${formatAddressBlock(facility.address, distanceStr)}
+          </div>
+          ${capabilitiesHtml}
+          <div class="facility-details">
+            ${phonesHtml ? `<div class="detail-section">${phonesHtml}</div>` : ''}
+            ${doorCodesHtml ? `<div class="detail-section">${doorCodesHtml}</div>` : ''}
+            ${renderEntrances(facility.id, facility.latitude, facility.longitude)}
+            ${facility.notes ? `<div class="facility-notes"><strong>Notes:</strong><br>${escapeHtml(facility.notes)}</div>` : ''}
+            <div class="facility-actions">
+              <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); openFacilityModal(${facility.id})">
+                <i class="bi bi-pencil"></i> Edit
+              </button>
+              ${facility.latitude && facility.longitude ? `
+                <button class="btn btn-sm btn-outline-info" onclick="event.stopPropagation(); navigateTo(${facility.id})">
+                  <i class="bi bi-compass"></i> Navigate
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPhoneNumbers(phoneData) {
+      if (!phoneData) return '';
+      
+      let phones = [];
+      try {
+        phones = JSON.parse(phoneData);
+      } catch {
+        // Legacy format: comma-separated
+        phones = phoneData.split(',').map(p => ({ value: p.trim(), desc: '' })).filter(p => p.value);
+      }
+      
+      if (phones.length === 0) return '';
+      
+      return `<div class="detail-items">${phones.map(p => {
+        const phoneNum = p.value.replace(/\D/g, '');
+        const label = p.desc || 'Phone';
+        // Format for display
+        const displayPhone = formatPhoneNumber(p.value);
+        return `<div class="detail-item">
+          <span class="detail-label"><i class="bi bi-telephone"></i> ${escapeHtml(label)}:</span>
+          <a href="tel:${phoneNum}" class="detail-value">${escapeHtml(displayPhone)}</a>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    function renderEntrances(facilityId, mainLat, mainLng) {
+      const entrances = getEntrancesForFacility(facilityId);
+      
+      // If we have entrances in the table, use those (they include the main entrance now)
+      if (entrances.length > 0) {
+        const entranceItems = entrances.map(e => {
+          const label = e.name || 'Entrance';
+          const codeDisplay = e.door_code ? processDynamicCode(e.door_code) : null;
+          const isDynamic = codeDisplay && codeDisplay !== e.door_code;
+          
+          let valueHtml = '';
+          if (e.latitude && e.longitude) {
+            valueHtml = `<a href="https://www.google.com/maps/search/?api=1&query=${e.latitude},${e.longitude}" target="_blank" rel="noopener">${e.latitude.toFixed(6)}, ${e.longitude.toFixed(6)}</a>`;
+          }
+          if (codeDisplay) {
+            valueHtml += (valueHtml ? ' &bull; ' : '') + `<i class="bi bi-key"></i> ${escapeHtml(codeDisplay)}${isDynamic ? ' <i class="bi bi-arrow-repeat text-muted" title="Auto-rotating"></i>' : ''}`;
+          }
+          if (e.notes) {
+            valueHtml += (valueHtml ? ' &bull; ' : '') + `<span class="text-muted">${escapeHtml(e.notes)}</span>`;
+          }
+          
+          return `<div class="detail-item">
+            <span class="detail-label"><i class="bi bi-geo-alt"></i> ${escapeHtml(label)}:</span>
+            <span class="detail-value">${valueHtml}</span>
+          </div>`;
+        }).join('');
+        
+        return `<div class="detail-items">${entranceItems}</div>`;
+      }
+      
+      // Fallback: use facility lat/lng for legacy data (facilities saved before entrances table)
+      if (mainLat && mainLng) {
+        return `<div class="detail-items">
+          <div class="detail-item">
+            <span class="detail-label"><i class="bi bi-geo-alt"></i> EMS Entrance:</span>
+            <span class="detail-value"><a href="https://www.google.com/maps/search/?api=1&query=${mainLat},${mainLng}" target="_blank" rel="noopener">${mainLat.toFixed(6)}, ${mainLng.toFixed(6)}</a></span>
+          </div>
+        </div>`;
+      }
+      
+      return '';
+    }
+
+    function getInfoNeededTags(facility) {
+      const tags = [];
+      
+      // Check for missing phone
+      let hasPhone = false;
+      if (facility.phone) {
+        try {
+          const phones = JSON.parse(facility.phone);
+          hasPhone = phones.length > 0 && phones.some(p => p.value);
+        } catch {
+          hasPhone = facility.phone.trim().length > 0;
+        }
+      }
+      if (!hasPhone) {
+        tags.push('<span class="info-needed-tag"><i class="bi bi-telephone"></i> Phone Needed</span>');
+      }
+      
+      // Check for missing door code (unless marked as not required)
+      let hasDoorCode = false;
+      if (facility.door_code) {
+        try {
+          const codes = JSON.parse(facility.door_code);
+          hasDoorCode = codes.length > 0 && codes.some(c => c.value);
+        } catch {
+          hasDoorCode = facility.door_code.trim().length > 0;
+        }
+      }
+      if (!hasDoorCode && !facility.no_door_code_required) {
+        tags.push('<span class="info-needed-tag"><i class="bi bi-key"></i> Door Code Needed</span>');
+      }
+      
+      // Check for GPS not confirmed (has coords from address lookup but not manually verified)
+      if (!facility.gps_confirmed) {
+        tags.push('<span class="info-needed-tag"><i class="bi bi-geo-alt"></i> GPS Unverified</span>');
+      }
+      
+      if (tags.length === 0) return '';
+      return `<div class="info-needed-tags">${tags.join('')}</div>`;
+    }
+
+    function renderDoorCodes(doorCodeData) {
+      if (!doorCodeData) return '';
+      
+      let codes = [];
+      try {
+        codes = JSON.parse(doorCodeData);
+      } catch {
+        // Legacy format: comma-separated
+        codes = doorCodeData.split(',').map(c => ({ value: c.trim(), desc: '' })).filter(c => c.value);
+      }
+      
+      if (codes.length === 0) return '';
+      
+      return `<div class="detail-items">${codes.map(c => {
+        const label = c.desc || 'Code';
+        const displayValue = processDynamicCode(c.value);
+        const isDynamic = displayValue !== c.value;
+        return `<div class="detail-item">
+          <span class="detail-label"><i class="bi bi-key"></i> ${escapeHtml(label)}:</span>
+          <span class="detail-value">${escapeHtml(displayValue)}${isDynamic ? ' <i class="bi bi-arrow-repeat text-muted" title="Auto-rotating code"></i>' : ''}</span>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    function processDynamicCode(code) {
+      // Process dynamic date-based codes
+      // Supported patterns:
+      // MMYY - Month and 2-digit year (e.g., 1224 for December 2024)
+      // YYMM - 2-digit year and month (e.g., 2412)
+      // MMDD - Month and day (e.g., 1206)
+      // DDMM - Day and month (e.g., 0612)
+      // MM - Just month (e.g., 12)
+      // YY - Just 2-digit year (e.g., 24)
+      // DD - Just day (e.g., 06)
+      // YYYY - Full year (e.g., 2024)
+      
+      const now = new Date();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const yy = String(now.getFullYear()).slice(-2);
+      const yyyy = String(now.getFullYear());
+      
+      // Replace patterns (case-sensitive to allow mixing with other text)
+      let result = code;
+      result = result.replace(/MMYY/g, mm + yy);
+      result = result.replace(/YYMM/g, yy + mm);
+      result = result.replace(/MMDD/g, mm + dd);
+      result = result.replace(/DDMM/g, dd + mm);
+      result = result.replace(/YYYY/g, yyyy);
+      // Do single replacements last to avoid partial matches
+      result = result.replace(/(?<!M)MM(?!Y|D)/g, mm);
+      result = result.replace(/(?<!Y)YY(?!M)/g, yy);
+      result = result.replace(/(?<!D)DD(?!M)/g, dd);
+      
+      return result;
+    }
+
+    function renderCapabilities(capabilitiesData) {
+      if (!capabilitiesData) return '';
+      
+      const capabilities = capabilitiesData.split(',').map(c => c.trim()).filter(c => c);
+      if (capabilities.length === 0) return '';
+      
+      return `<div class="capability-badges">${capabilities.map(cap => 
+        `<span class="capability-badge">${escapeHtml(cap)}</span>`
+      ).join('')}</div>`;
+    }
+
+    function formatAddressBlock(address, distanceStr) {
+      // Try to split address into street and city/state/zip
+      // Common formats: "123 Main St, City, ST 12345" or "123 Main St, City, State 12345"
+      const escaped = escapeHtml(address);
+      
+      // Find the first comma to split street from city/state/zip
+      const firstComma = escaped.indexOf(',');
+      if (firstComma === -1) {
+        // No comma found, just show address on one line
+        return `<div class="facility-address-street">
+                  <span><i class="bi bi-geo-alt"></i> ${escaped}</span>
+                  ${distanceStr}
+                </div>`;
+      }
+      
+      const street = escaped.substring(0, firstComma).trim();
+      const cityStateZip = escaped.substring(firstComma + 1).trim();
+      
+      return `<div class="facility-address-street">
+                <span><i class="bi bi-geo-alt"></i> ${street}</span>
+                ${distanceStr}
+              </div>
+              <span class="facility-address-city">${cityStateZip}</span>`;
+    }
+
+    function openFacilityModal(id = null) {
+      const modalTitle = document.getElementById('facilityModalLabel');
+      const deleteBtn = document.getElementById('deleteFacilityBtn');
+      const form = document.getElementById('facilityForm');
+      
+      form.reset();
+      document.getElementById('facilityId').value = '';
+      
+      // Clear phone, door code, and entrances containers
+      document.getElementById('phoneContainer').innerHTML = '';
+      document.getElementById('doorCodeContainer').innerHTML = '';
+      document.getElementById('entrancesContainer').innerHTML = '';
+      entranceCounter = 0;
+      
+      // Reset capabilities
+      resetCapabilities();
+
+      if (id) {
+        const facility = facilities.find(f => f.id === id);
+        if (facility) {
+          modalTitle.textContent = 'Edit Facility';
+          deleteBtn.style.display = 'block';
+          document.getElementById('facilityId').value = facility.id;
+          document.getElementById('facilityName').value = facility.name;
+          document.getElementById('facilityType').value = facility.type;
+          document.getElementById('facilityNickname').value = facility.nickname || '';
+          
+          // Load capabilities
+          loadCapabilities(facility.capabilities || '');
+          
+          document.getElementById('facilityAddress').value = facility.address;
+          
+          // Load phones with descriptions
+          loadPhoneFields(facility.phone);
+          
+          // Load door codes with descriptions
+          loadDoorCodeFields(facility.door_code);
+          
+          // Load checkbox states
+          document.getElementById('noDoorCodeRequired').checked = !!facility.no_door_code_required;
+          
+          document.getElementById('facilityNotes').value = facility.notes || '';
+          
+          // Load entrances (includes main GPS as first entrance)
+          loadEntrances(facility.id, facility.latitude, facility.longitude);
+        }
+      } else {
+        modalTitle.textContent = 'Add Facility';
+        deleteBtn.style.display = 'none';
+        // Reset checkboxes
+        document.getElementById('noDoorCodeRequired').checked = false;
+        // Add two default phone fields with labels
+        addPhoneField('', 'Public Line');
+        addPhoneField('', 'EMS Line');
+        // Add one empty door code field
+        addDoorCodeField();
+        // Add one empty entrance field
+        addEntranceField();
+      }
+
+      facilityModal.show();
+    }
+
+    // Capability autocomplete functions
+    const predefinedCapabilities = [
+      'Level 1 Trauma',
+      'Level 2 Trauma', 
+      'Level 3 Trauma',
+      'Level 4 Trauma',
+      'Level 1 Trauma - Pediatric',
+      'Level 2 Trauma - Pediatric',
+      'Cath Lab',
+      'Stroke - Acute',
+      'Stroke - Primary',
+      'Stroke - Thrombectomy Capable',
+      'Stroke - Comprehensive',
+      'Burn Center',
+      'Pediatric',
+      'OB/Labor & Delivery',
+      'Psych/Behavioral',
+      'Hyperbaric'
+    ];
+    
+    let selectedCapabilitiesSet = new Set();
+    let capabilityHighlightIndex = -1;
+    
+    function initCapabilityAutocomplete() {
+      const input = document.getElementById('capabilityInput');
+      const suggestions = document.getElementById('capabilitySuggestions');
+      
+      input.addEventListener('input', () => {
+        const query = input.value.trim().toLowerCase();
+        showCapabilitySuggestions(query);
+      });
+      
+      input.addEventListener('focus', () => {
+        showCapabilitySuggestions(input.value.trim().toLowerCase());
+      });
+      
+      input.addEventListener('blur', () => {
+        // Delay to allow click on suggestion
+        setTimeout(() => {
+          suggestions.classList.remove('show');
+        }, 200);
+      });
+      
+      input.addEventListener('keydown', (e) => {
+        const items = suggestions.querySelectorAll('.capability-suggestion');
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          capabilityHighlightIndex = Math.min(capabilityHighlightIndex + 1, items.length - 1);
+          updateCapabilityHighlight(items);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          capabilityHighlightIndex = Math.max(capabilityHighlightIndex - 1, 0);
+          updateCapabilityHighlight(items);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (capabilityHighlightIndex >= 0 && items[capabilityHighlightIndex]) {
+            items[capabilityHighlightIndex].click();
+          } else if (input.value.trim()) {
+            // Add as custom if no selection
+            addCapability(input.value.trim());
+            input.value = '';
+            suggestions.classList.remove('show');
+          }
+        } else if (e.key === 'Escape') {
+          suggestions.classList.remove('show');
+        }
+      });
+    }
+    
+    function showCapabilitySuggestions(query) {
+      const suggestions = document.getElementById('capabilitySuggestions');
+      suggestions.innerHTML = '';
+      capabilityHighlightIndex = -1;
+      
+      // Filter predefined capabilities
+      let matches = predefinedCapabilities.filter(cap => 
+        !selectedCapabilitiesSet.has(cap) && 
+        cap.toLowerCase().includes(query)
+      );
+      
+      // Limit to first 8 matches
+      matches = matches.slice(0, 8);
+      
+      if (matches.length === 0 && !query) {
+        suggestions.classList.remove('show');
+        return;
+      }
+      
+      matches.forEach(cap => {
+        const div = document.createElement('div');
+        div.className = 'capability-suggestion';
+        div.textContent = cap;
+        div.addEventListener('click', () => {
+          addCapability(cap);
+          document.getElementById('capabilityInput').value = '';
+          suggestions.classList.remove('show');
+        });
+        suggestions.appendChild(div);
+      });
+      
+      // If query doesn't match any predefined and has content, show "Add custom" option
+      if (query && !predefinedCapabilities.some(cap => cap.toLowerCase() === query)) {
+        const div = document.createElement('div');
+        div.className = 'capability-suggestion add-new';
+        div.innerHTML = `<i class="bi bi-plus-circle"></i> Add "${escapeHtml(query)}"`;
+        div.addEventListener('click', () => {
+          addCapability(query);
+          document.getElementById('capabilityInput').value = '';
+          suggestions.classList.remove('show');
+        });
+        suggestions.appendChild(div);
+      }
+      
+      if (suggestions.children.length > 0) {
+        suggestions.classList.add('show');
+      } else {
+        suggestions.classList.remove('show');
+      }
+    }
+    
+    function updateCapabilityHighlight(items) {
+      items.forEach((item, idx) => {
+        item.classList.toggle('highlighted', idx === capabilityHighlightIndex);
+      });
+    }
+    
+    function addCapability(value) {
+      if (selectedCapabilitiesSet.has(value)) return;
+      
+      selectedCapabilitiesSet.add(value);
+      renderSelectedCapabilities();
+      updateCapabilitiesHidden();
+    }
+    
+    function removeCapability(value) {
+      selectedCapabilitiesSet.delete(value);
+      renderSelectedCapabilities();
+      updateCapabilitiesHidden();
+    }
+    
+    function renderSelectedCapabilities() {
+      const container = document.getElementById('selectedCapabilities');
+      container.innerHTML = '';
+      
+      selectedCapabilitiesSet.forEach(cap => {
+        const chip = document.createElement('span');
+        chip.className = 'selected-capability';
+        chip.innerHTML = `${escapeHtml(cap)}<span class="remove-cap" onclick="removeCapability('${escapeHtml(cap).replace(/'/g, "\\'")}')"><i class="bi bi-x"></i></span>`;
+        container.appendChild(chip);
+      });
+    }
+    
+    function resetCapabilities() {
+      selectedCapabilitiesSet.clear();
+      document.getElementById('selectedCapabilities').innerHTML = '';
+      document.getElementById('facilityCapabilities').value = '';
+      document.getElementById('capabilityInput').value = '';
+    }
+    
+    function loadCapabilities(capabilitiesStr) {
+      selectedCapabilitiesSet.clear();
+      if (capabilitiesStr) {
+        capabilitiesStr.split(',').map(c => c.trim()).filter(c => c).forEach(cap => {
+          selectedCapabilitiesSet.add(cap);
+        });
+      }
+      renderSelectedCapabilities();
+      updateCapabilitiesHidden();
+    }
+
+    function updateCapabilitiesHidden() {
+      document.getElementById('facilityCapabilities').value = Array.from(selectedCapabilitiesSet).join(', ');
+    }
+
+    function loadPhoneFields(phoneData) {
+      const container = document.getElementById('phoneContainer');
+      container.innerHTML = '';
+      
+      let phones = [];
+      if (phoneData) {
+        try {
+          phones = JSON.parse(phoneData);
+        } catch {
+          // Legacy format
+          phones = phoneData.split(',').map(p => ({ value: p.trim(), desc: '' })).filter(p => p.value);
+        }
+      }
+      
+      if (phones.length === 0) {
+        addPhoneField();
+      } else {
+        phones.forEach(p => addPhoneField(p.value, p.desc));
+      }
+    }
+
+    function loadDoorCodeFields(doorCodeData) {
+      const container = document.getElementById('doorCodeContainer');
+      container.innerHTML = '';
+      
+      let codes = [];
+      if (doorCodeData) {
+        try {
+          codes = JSON.parse(doorCodeData);
+        } catch {
+          // Legacy format
+          codes = doorCodeData.split(',').map(c => ({ value: c.trim(), desc: '' })).filter(c => c.value);
+        }
+      }
+      
+      if (codes.length === 0) {
+        addDoorCodeField();
+      } else {
+        codes.forEach(c => addDoorCodeField(c.value, c.desc));
+      }
+    }
+
+    // Phone number formatting
+    function formatPhoneNumber(value) {
+      if (!value) return '';
+      
+      // Check if starts with + (international format)
+      const hasPlus = value.trim().startsWith('+');
+      
+      // Strip all non-digits
+      const digits = value.replace(/\D/g, '');
+      
+      if (digits.length === 0) return '';
+      
+      // Handle country code (11 digits starting with 1, or explicit +)
+      if (digits.length === 11 && digits.startsWith('1')) {
+        // +1 (XXX) XXX-XXXX format
+        return `+1 (${digits.slice(1,4)}) ${digits.slice(4,7)}-${digits.slice(7,11)}`;
+      }
+      
+      if (digits.length > 10 && (hasPlus || digits.startsWith('1'))) {
+        // International with country code > 1 digit, or US with country code
+        const countryCodeLen = digits.startsWith('1') ? 1 : (digits.length - 10);
+        const countryCode = digits.slice(0, countryCodeLen);
+        const rest = digits.slice(countryCodeLen);
+        if (rest.length >= 10) {
+          return `+${countryCode} (${rest.slice(0,3)}) ${rest.slice(3,6)}-${rest.slice(6,10)}`;
+        }
+        return `+${countryCode} ${rest}`;
+      }
+      
+      // Standard 10-digit US format
+      if (digits.length <= 3) return `(${digits}`;
+      if (digits.length <= 6) return `(${digits.slice(0,3)}) ${digits.slice(3)}`;
+      if (digits.length <= 10) return `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`;
+      
+      // More than 10 digits without country code indicator - format first 10
+      return `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6,10)}`;
+    }
+    
+    function handlePhoneInput(e) {
+      const input = e.target;
+      const cursorPos = input.selectionStart;
+      const oldValue = input.value;
+      const oldDigits = oldValue.replace(/\D/g, '').length;
+      
+      const formatted = formatPhoneNumber(input.value);
+      input.value = formatted;
+      
+      // Try to maintain cursor position intelligently
+      const newDigits = formatted.replace(/\D/g, '').length;
+      if (cursorPos === oldValue.length) {
+        // Cursor was at end, keep it at end
+        input.setSelectionRange(formatted.length, formatted.length);
+      }
+    }
+    
+    function addPhoneField(value = '', desc = '') {
+      const container = document.getElementById('phoneContainer');
+      const row = document.createElement('div');
+      row.className = 'multi-input-row';
+      
+      // Format the initial value if provided
+      const formattedValue = value ? formatPhoneNumber(value) : '';
+      
+      row.innerHTML = `
+        <input type="tel" class="form-control value-input phone-input" placeholder="(555) 123-4567" value="${escapeHtml(formattedValue)}">
+        <input type="text" class="form-control desc-input" placeholder="Description (e.g., Main, ER, Nurse Station)" value="${escapeHtml(desc)}">
+        <button type="button" class="btn btn-sm btn-outline-danger btn-remove" onclick="this.parentElement.remove()">
+          <i class="bi bi-x"></i>
+        </button>
+      `;
+      
+      // Add input handler for phone formatting
+      const phoneInput = row.querySelector('.phone-input');
+      phoneInput.addEventListener('input', handlePhoneInput);
+      
+      container.appendChild(row);
+    }
+
+    function addDoorCodeField(value = '', desc = '') {
+      const container = document.getElementById('doorCodeContainer');
+      const row = document.createElement('div');
+      row.className = 'multi-input-row';
+      row.innerHTML = `
+        <input type="text" class="form-control value-input" placeholder="1234#" value="${escapeHtml(value)}">
+        <input type="text" class="form-control desc-input" placeholder="Description (e.g., Front Door, Side Entrance)" value="${escapeHtml(desc)}">
+        <button type="button" class="btn btn-sm btn-outline-danger btn-remove" onclick="this.parentElement.remove()">
+          <i class="bi bi-x"></i>
+        </button>
+      `;
+      container.appendChild(row);
+    }
+
+    function collectPhoneData() {
+      const container = document.getElementById('phoneContainer');
+      const rows = container.querySelectorAll('.multi-input-row');
+      const phones = [];
+      rows.forEach(row => {
+        const value = row.querySelector('.value-input').value.trim();
+        const desc = row.querySelector('.desc-input').value.trim();
+        if (value) {
+          phones.push({ value, desc });
+        }
+      });
+      return phones.length > 0 ? JSON.stringify(phones) : null;
+    }
+
+    function collectDoorCodeData() {
+      const container = document.getElementById('doorCodeContainer');
+      const rows = container.querySelectorAll('.multi-input-row');
+      const codes = [];
+      rows.forEach(row => {
+        const value = row.querySelector('.value-input').value.trim();
+        const desc = row.querySelector('.desc-input').value.trim();
+        if (value) {
+          codes.push({ value, desc });
+        }
+      });
+      return codes.length > 0 ? JSON.stringify(codes) : null;
+    }
+
+    // Entrance management functions
+    let entranceCounter = 0;
+    let currentEntranceRow = null;
+    
+    function addEntranceField(data = {}) {
+      entranceCounter++;
+      const container = document.getElementById('entrancesContainer');
+      const isFirst = container.children.length === 0;
+      const defaultLabel = isFirst ? 'EMS Entrance' : '';
+      const needsReview = data.needs_review ? '1' : '';
+      
+      const row = document.createElement('div');
+      row.className = 'multi-input-row entrance-row';
+      row.dataset.entranceId = data.id || '';
+      row.dataset.needsReview = needsReview;
+      row.innerHTML = `
+        <input type="text" class="form-control entrance-name" style="flex: 1.2;" placeholder="Label (e.g., ER, Floor, SNF)" value="${escapeHtml(data.name || defaultLabel)}">
+        <input type="number" step="any" class="form-control entrance-lat" style="flex: 1;" placeholder="Latitude" value="${data.latitude || ''}">
+        <input type="number" step="any" class="form-control entrance-lng" style="flex: 1;" placeholder="Longitude" value="${data.longitude || ''}">
+        <button type="button" class="btn btn-sm btn-outline-primary" onclick="openEntranceMapModal(this)" title="Drop pin on map">
+          <i class="bi bi-geo-alt"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger btn-remove" onclick="this.parentElement.remove()">
+          <i class="bi bi-x"></i>
+        </button>
+      `;
+      container.appendChild(row);
+    }
+    
+    function loadEntrances(facilityId, mainLat, mainLng) {
+      const container = document.getElementById('entrancesContainer');
+      container.innerHTML = '';
+      entranceCounter = 0;
+      
+      if (!facilityId) {
+        // For new facilities, just add one empty entrance field
+        addEntranceField();
+        return;
+      }
+      
+      // Load entrances from entrances table
+      let hasEntrances = false;
+      try {
+        const results = db.exec(`SELECT * FROM entrances WHERE facility_id = ? ORDER BY id`, [facilityId]);
+        if (results.length > 0 && results[0].values.length > 0) {
+          const columns = results[0].columns;
+          results[0].values.forEach(row => {
+            const entrance = {};
+            columns.forEach((col, idx) => {
+              entrance[col] = row[idx];
+            });
+            addEntranceField(entrance);
+            hasEntrances = true;
+          });
+        }
+      } catch (error) {
+        console.error('Error loading entrances:', error);
+      }
+      
+      // If no entrances in table but facility has lat/lng, create one from legacy data
+      if (!hasEntrances && mainLat && mainLng) {
+        addEntranceField({ name: 'EMS Entrance', latitude: mainLat, longitude: mainLng });
+      }
+      
+      // If still no entrances, add one empty
+      if (container.children.length === 0) {
+        addEntranceField();
+      }
+    }
+    
+    function collectEntranceData() {
+      const container = document.getElementById('entrancesContainer');
+      const rows = container.querySelectorAll('.entrance-row');
+      const entrances = [];
+      
+      rows.forEach((row, index) => {
+        const lat = row.querySelector('.entrance-lat').value;
+        const lng = row.querySelector('.entrance-lng').value;
+        const name = row.querySelector('.entrance-name').value.trim();
+        const needsReview = row.dataset.needsReview === '1';
+        
+        // Only collect if has coordinates
+        if (lat && lng) {
+          entrances.push({
+            id: row.dataset.entranceId || null,
+            name: name || (index === 0 ? 'EMS Entrance' : `Entrance ${index + 1}`),
+            latitude: parseFloat(lat),
+            longitude: parseFloat(lng),
+            isMain: index === 0,  // Mark first one as main for saving to facility
+            needsReview: needsReview
+          });
+        }
+      });
+      
+      return entrances;
+    }
+    
+    function saveEntrances(facilityId) {
+      const entrances = collectEntranceData();
+      
+      // Delete existing entrances for this facility
+      db.run('DELETE FROM entrances WHERE facility_id = ?', [facilityId]);
+      
+      // Save ALL entrances to the entrances table (including first one)
+      entrances.forEach(e => {
+        db.run(`
+          INSERT INTO entrances (facility_id, name, door_code, latitude, longitude, notes, needs_review)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `, [facilityId, e.name, null, e.latitude, e.longitude, null, e.needsReview ? 1 : 0]);
+      });
+    }
+    
+    // For dropping pin on entrance - reuse the map modal
+    function openEntranceMapModal(btn) {
+      currentEntranceRow = btn.closest('.entrance-row');
+      
+      // Try to get existing coords from this row, or fallback to first entrance, or user location, or US center
+      let lat = currentEntranceRow.querySelector('.entrance-lat').value;
+      let lng = currentEntranceRow.querySelector('.entrance-lng').value;
+      
+      if (!lat || !lng) {
+        // Try to get from first entrance row
+        const firstRow = document.querySelector('.entrance-row');
+        if (firstRow && firstRow !== currentEntranceRow) {
+          lat = firstRow.querySelector('.entrance-lat').value || lat;
+          lng = firstRow.querySelector('.entrance-lng').value || lng;
+        }
+      }
+      
+      if (!lat || !lng) {
+        lat = userLocation ? userLocation.lat : 39.8283;
+        lng = userLocation ? userLocation.lng : -98.5795;
+      }
+      
+      // Store that we're in entrance mode
+      window.entrancePinMode = true;
+      
+      // Set the checkbox to match current row's review flag status
+      const currentNeedsReview = currentEntranceRow.dataset.needsReview === '1';
+      document.getElementById('flagGpsForReview').checked = currentNeedsReview;
+      
+      openMapModal(parseFloat(lat), parseFloat(lng));
+    }
+    
+    function getEntrancesForFacility(facilityId) {
+      try {
+        const results = db.exec(`SELECT * FROM entrances WHERE facility_id = ? ORDER BY id`, [facilityId]);
+        if (results.length > 0 && results[0].values.length > 0) {
+          const columns = results[0].columns;
+          return results[0].values.map(row => {
+            const entrance = {};
+            columns.forEach((col, idx) => {
+              entrance[col] = row[idx];
+            });
+            return entrance;
+          });
+        }
+      } catch (error) {
+        console.error('Error getting entrances:', error);
+      }
+      return [];
+    }
+
+    function saveFacility() {
+      const form = document.getElementById('facilityForm');
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+
+      const id = document.getElementById('facilityId').value;
+      const existingFacility = id ? facilities.find(f => f.id === parseInt(id)) : null;
+      
+      // Get GPS from first entrance row (main EMS entrance)
+      const entrances = collectEntranceData();
+      const mainEntrance = entrances[0] || {};
+      const newLat = mainEntrance.latitude || null;
+      const newLng = mainEntrance.longitude || null;
+      
+      // GPS is confirmed if user manually set it via pin drop AND not flagged for review
+      let gpsConfirmed = 0;
+      if (newLat && newLng) {
+        // Check if any entrance is flagged for review
+        const anyFlaggedForReview = entrances.some(e => e.needsReview);
+        gpsConfirmed = anyFlaggedForReview ? 0 : 1;
+      }
+      
+      const data = {
+        name: document.getElementById('facilityName').value.trim(),
+        type: document.getElementById('facilityType').value,
+        nickname: document.getElementById('facilityNickname').value.trim() || null,
+        capabilities: document.getElementById('facilityCapabilities').value.trim() || null,
+        address: document.getElementById('facilityAddress').value.trim(),
+        phone: collectPhoneData(),
+        door_code: collectDoorCodeData(),
+        latitude: newLat,
+        longitude: newLng,
+        notes: document.getElementById('facilityNotes').value.trim() || null,
+        gps_confirmed: gpsConfirmed,
+        no_door_code_required: document.getElementById('noDoorCodeRequired').checked ? 1 : 0
+      };
+
+      try {
+        let facilityId;
+        if (id) {
+          // Update
+          db.run(`
+            UPDATE facilities SET 
+              name = ?, type = ?, nickname = ?, capabilities = ?, address = ?, phone = ?, door_code = ?, 
+              latitude = ?, longitude = ?, notes = ?, gps_confirmed = ?, no_door_code_required = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+          `, [data.name, data.type, data.nickname, data.capabilities, data.address, data.phone, data.door_code, 
+              data.latitude, data.longitude, data.notes, data.gps_confirmed, data.no_door_code_required, parseInt(id)]);
+          facilityId = parseInt(id);
+          showFeedback('Facility updated successfully');
+        } else {
+          // Insert
+          db.run(`
+            INSERT INTO facilities (name, type, nickname, capabilities, address, phone, door_code, latitude, longitude, notes, gps_confirmed, no_door_code_required)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `, [data.name, data.type, data.nickname, data.capabilities, data.address, data.phone, data.door_code, 
+              data.latitude, data.longitude, data.notes, data.gps_confirmed, data.no_door_code_required]);
+          // Get the new facility ID
+          const result = db.exec('SELECT last_insert_rowid()');
+          facilityId = result[0].values[0][0];
+          showFeedback('Facility added successfully');
+        }
+        
+        // Save entrances
+        saveEntrances(facilityId);
+
+        saveDatabase();
+        loadFacilities();
+        facilityModal.hide();
+      } catch (error) {
+        console.error('Error saving facility:', error);
+        showFeedback('Error saving facility', 'danger');
+      }
+    }
+
+    function deleteFacility(id) {
+      try {
+        // Delete entrances first (cascade)
+        db.run('DELETE FROM entrances WHERE facility_id = ?', [id]);
+        db.run('DELETE FROM facilities WHERE id = ?', [id]);
+        saveDatabase();
+        loadFacilities();
+        showFeedback('Facility deleted');
+      } catch (error) {
+        console.error('Error deleting facility:', error);
+        showFeedback('Error deleting facility', 'danger');
+      }
+    }
+
+    // --- Import/Export ---
+    function exportFacilities() {
+      // Get all entrances
+      let allEntrances = [];
+      try {
+        const results = db.exec('SELECT * FROM entrances ORDER BY facility_id, id');
+        if (results.length > 0 && results[0].values.length > 0) {
+          const columns = results[0].columns;
+          allEntrances = results[0].values.map(row => {
+            const entrance = {};
+            columns.forEach((col, idx) => {
+              entrance[col] = row[idx];
+            });
+            return entrance;
+          });
+        }
+      } catch (error) {
+        console.error('Error getting entrances for export:', error);
+      }
+      
+      // Attach entrances to facilities
+      const facilitiesWithEntrances = facilities.map(f => ({
+        ...f,
+        entrances: allEntrances.filter(e => e.facility_id === f.id)
+      }));
+      
+      const data = {
+        version: 2,
+        exported_at: new Date().toISOString(),
+        facilities: facilitiesWithEntrances
+      };
+
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `quickchart-directory-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showFeedback('Facilities exported successfully');
+    }
+
+    function importFacilities(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data.facilities || !Array.isArray(data.facilities)) {
+            throw new Error('Invalid file format');
+          }
+
+          let imported = 0;
+          data.facilities.forEach(f => {
+            // Check if facility with same name and address exists
+            const existing = db.exec(
+              'SELECT id FROM facilities WHERE name = ? AND address = ?',
+              [f.name, f.address]
+            );
+
+            if (existing.length === 0 || existing[0].values.length === 0) {
+              db.run(`
+                INSERT INTO facilities (name, type, address, phone, door_code, latitude, longitude, notes, nickname, capabilities, gps_confirmed, no_door_code_required)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `, [f.name, f.type, f.address, f.phone || null, f.door_code || null, 
+                  f.latitude || null, f.longitude || null, f.notes || null,
+                  f.nickname || null, f.capabilities || null,
+                  f.gps_confirmed || 0, f.no_door_code_required || 0]);
+              
+              // Get the new facility ID and import entrances if present
+              if (f.entrances && f.entrances.length > 0) {
+                const result = db.exec('SELECT last_insert_rowid()');
+                const newFacilityId = result[0].values[0][0];
+                f.entrances.forEach(entrance => {
+                  db.run(`
+                    INSERT INTO entrances (facility_id, name, door_code, latitude, longitude, notes)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                  `, [newFacilityId, entrance.name, entrance.door_code || null, 
+                      entrance.latitude || null, entrance.longitude || null, entrance.notes || null]);
+                });
+              }
+              
+              imported++;
+            }
+          });
+
+          saveDatabase();
+          loadFacilities();
+          showFeedback(`Imported ${imported} new facilities`);
+        } catch (error) {
+          console.error('Import error:', error);
+          showFeedback('Error importing file', 'danger');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = ''; // Reset input
+    }
+
+    // --- Utility Functions ---
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderFacilities();
+    }
+
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      // Haversine formula
+      const R = 3959; // Earth's radius in miles
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c;
+    }
+
+    function toRad(deg) {
+      return deg * (Math.PI / 180);
+    }
+
+    function formatDistance(miles) {
+      if (miles < 0.1) {
+        return `${Math.round(miles * 5280)} ft`;
+      } else if (miles < 10) {
+        return `${miles.toFixed(1)} mi`;
+      } else {
+        return `${Math.round(miles)} mi`;
+      }
+    }
+
+    function getTypeLabel(type) {
+      const labels = {
+        'hospital': 'Hospital',
+        'clinic': 'Clinic',
+        'nursing-home': 'Nursing Home',
+        'urgent-care': 'Urgent Care',
+        'dialysis': 'Dialysis',
+        'mental-health': 'Mental Health',
+        'rehab': 'Rehab',
+        'other': 'Other'
+      };
+      return labels[type] || type;
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    }
+    
+    function goToPage(page) {
+      currentPage = page;
+      renderFacilities();
+      // Scroll to top of facility list
+      document.getElementById('facilityList').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function showFeedback(message, type = 'success') {
+      const feedback = document.getElementById('copyFeedback');
+      const text = document.getElementById('feedbackText');
+      
+      feedback.className = `copy-feedback alert alert-${type}`;
+      text.textContent = message;
+      feedback.style.display = 'block';
+      
+      setTimeout(() => {
+        feedback.style.display = 'none';
+      }, 3000);
+    }
+
+    function copyFacilityInfo(id) {
+      const facility = facilities.find(f => f.id === id);
+      if (!facility) return;
+
+      // Format phones with descriptions
+      let phonesText = '';
+      if (facility.phone) {
+        try {
+          const phones = JSON.parse(facility.phone);
+          phonesText = phones.map(p => p.desc ? `${p.value} (${p.desc})` : p.value).join(', ');
+        } catch {
+          phonesText = facility.phone;
+        }
+      }
+
+      // Format door codes with descriptions (process dynamic codes)
+      let codesText = '';
+      if (facility.door_code) {
+        try {
+          const codes = JSON.parse(facility.door_code);
+          codesText = codes.map(c => {
+            const processedValue = processDynamicCode(c.value);
+            return c.desc ? `${processedValue} (${c.desc})` : processedValue;
+          }).join(', ');
+        } catch {
+          codesText = processDynamicCode(facility.door_code);
+        }
+      }
+
+      const info = [
+        facility.name,
+        facility.nickname ? `(${facility.nickname})` : null,
+        facility.address,
+        facility.capabilities ? `Capabilities: ${facility.capabilities}` : null,
+        phonesText ? `Phone: ${phonesText}` : null,
+        codesText ? `Door Code: ${codesText}` : null,
+        facility.latitude && facility.longitude 
+          ? `EMS Door GPS: ${facility.latitude}, ${facility.longitude}` : null,
+        facility.notes ? `Notes: ${facility.notes}` : null
+      ].filter(Boolean).join('\n');
+
+      navigator.clipboard.writeText(info).then(() => {
+        showFeedback('Facility info copied to clipboard');
+      }).catch(() => {
+        showFeedback('Failed to copy', 'danger');
+      });
+    }
+
+    function navigateTo(facilityId) {
+      const facility = facilities.find(f => f.id === facilityId);
+      if (!facility) return;
+      
+      // Get all entrances for this facility
+      const entrances = getEntrancesForFacility(facilityId);
+      
+      // Build Google Maps URL - use the most precise GPS available
+      if (entrances.length > 0 && entrances[0].latitude && entrances[0].longitude) {
+        // Use first entrance GPS (typically EMS entrance) - most precise for navigation
+        const url = `https://www.google.com/maps/dir/?api=1&destination=${entrances[0].latitude},${entrances[0].longitude}&travelmode=driving`;
+        window.open(url, '_blank');
+      } else if (facility.latitude && facility.longitude) {
+        // Fallback to facility's main GPS
+        const url = `https://www.google.com/maps/dir/?api=1&destination=${facility.latitude},${facility.longitude}&travelmode=driving`;
+        window.open(url, '_blank');
+      } else {
+        // Fallback to address only
+        const encodedAddress = encodeURIComponent(facility.address);
+        const url = `https://www.google.com/maps/dir/?api=1&destination=${encodedAddress}&travelmode=driving`;
+        window.open(url, '_blank');
+      }
+    }
+
+    // --- Map Pin Drop Functions ---
+    function openMapModal(overrideLat = null, overrideLng = null) {
+      selectedMapCoords = null;
+      document.getElementById('confirmPinBtn').disabled = true;
+      document.getElementById('mapCoordsDisplay').textContent = 'Click on map to set location';
+      
+      // Store override coords for initializeMap to use
+      window.mapOverrideCoords = (overrideLat && overrideLng) ? { lat: overrideLat, lng: overrideLng } : null;
+      
+      mapModal.show();
+    }
+
+    function initializeMap() {
+      const mapContainer = document.getElementById('mapContainer');
+      
+      // If map already exists, just update view
+      if (map) {
+        map.invalidateSize();
+        updateMapView();
+        return;
+      }
+
+      // Default center (US center) or user's location
+      let defaultLat = 39.8283;
+      let defaultLng = -98.5795;
+      let defaultZoom = 4;
+
+      // Check for override coords (from entrance pin drop)
+      if (window.mapOverrideCoords) {
+        defaultLat = window.mapOverrideCoords.lat;
+        defaultLng = window.mapOverrideCoords.lng;
+        defaultZoom = 18;
+        window.mapOverrideCoords = null;
+      }
+      // Check if we have existing coordinates in the form
+      else {
+        const existingLat = document.getElementById('facilityLat').value;
+        const existingLng = document.getElementById('facilityLng').value;
+        
+        if (existingLat && existingLng) {
+          defaultLat = parseFloat(existingLat);
+          defaultLng = parseFloat(existingLng);
+          defaultZoom = 18;
+        } else if (userLocation) {
+          defaultLat = userLocation.lat;
+          defaultLng = userLocation.lng;
+          defaultZoom = 14;
+        }
+      }
+
+      // Create map
+      map = L.map('mapContainer').setView([defaultLat, defaultLng], defaultZoom);
+
+      // Define tile layers
+      window.mapLayers = {
+        street: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19
+        }),
+        satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '© Esri, Maxar, Earthstar Geographics',
+          maxZoom: 19
+        })
+      };
+
+      // Add default street layer
+      window.mapLayers.street.addTo(map);
+      window.currentMapLayer = 'street';
+
+      // Add click handler
+      map.on('click', onMapClick);
+
+      // If we had existing coordinates, place a marker
+      if (existingLat && existingLng) {
+        placeMarker(defaultLat, defaultLng);
+      }
+    }
+
+    function setMapLayer(layerType) {
+      if (!map || !window.mapLayers) return;
+      
+      // Remove current layer
+      if (window.currentMapLayer && window.mapLayers[window.currentMapLayer]) {
+        map.removeLayer(window.mapLayers[window.currentMapLayer]);
+      }
+      
+      // Add new layer
+      window.mapLayers[layerType].addTo(map);
+      window.currentMapLayer = layerType;
+      
+      // Update button states
+      document.getElementById('mapLayerStreet').classList.toggle('active', layerType === 'street');
+      document.getElementById('mapLayerSatellite').classList.toggle('active', layerType === 'satellite');
+    }
+
+    function updateMapView() {
+      if (!map) return;
+
+      // Check for override coords first (entrance pin mode)
+      if (window.mapOverrideCoords) {
+        const lat = window.mapOverrideCoords.lat;
+        const lng = window.mapOverrideCoords.lng;
+        map.setView([lat, lng], 18);
+        if (lat && lng && lat !== 39.8283) {
+          placeMarker(lat, lng);
+        }
+        window.mapOverrideCoords = null;
+        return;
+      }
+      
+      const existingLat = document.getElementById('facilityLat').value;
+      const existingLng = document.getElementById('facilityLng').value;
+
+      if (existingLat && existingLng) {
+        const lat = parseFloat(existingLat);
+        const lng = parseFloat(existingLng);
+        map.setView([lat, lng], 18);
+        placeMarker(lat, lng);
+      } else if (userLocation) {
+        map.setView([userLocation.lat, userLocation.lng], 14);
+        if (mapMarker) {
+          map.removeLayer(mapMarker);
+          mapMarker = null;
+        }
+      }
+    }
+
+    function onMapClick(e) {
+      placeMarker(e.latlng.lat, e.latlng.lng);
+    }
+
+    function placeMarker(lat, lng) {
+      // Remove existing marker
+      if (mapMarker) {
+        map.removeLayer(mapMarker);
+      }
+
+      // Create custom icon for EMS entrance
+      const emsIcon = L.divIcon({
+        className: 'ems-marker',
+        html: '<i class="bi bi-geo-alt-fill" style="font-size: 32px; color: #dc3545; text-shadow: 0 2px 4px rgba(0,0,0,0.3);"></i>',
+        iconSize: [32, 32],
+        iconAnchor: [16, 32]
+      });
+
+      // Add draggable marker
+      mapMarker = L.marker([lat, lng], {
+        draggable: true,
+        icon: emsIcon
+      }).addTo(map);
+
+      // Update coords on drag
+      mapMarker.on('dragend', function(e) {
+        const pos = e.target.getLatLng();
+        updateSelectedCoords(pos.lat, pos.lng);
+      });
+
+      updateSelectedCoords(lat, lng);
+    }
+
+    function updateSelectedCoords(lat, lng) {
+      selectedMapCoords = { lat, lng };
+      document.getElementById('mapCoordsDisplay').textContent = 
+        `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      document.getElementById('confirmPinBtn').disabled = false;
+    }
+
+    function confirmPinLocation() {
+      if (selectedMapCoords) {
+        const flagForReview = document.getElementById('flagGpsForReview').checked;
+        
+        // Check if we're in entrance pin mode
+        if (window.entrancePinMode && currentEntranceRow) {
+          currentEntranceRow.querySelector('.entrance-lat').value = selectedMapCoords.lat.toFixed(6);
+          currentEntranceRow.querySelector('.entrance-lng').value = selectedMapCoords.lng.toFixed(6);
+          
+          // Handle review flag (stored in data attribute)
+          currentEntranceRow.dataset.needsReview = flagForReview ? '1' : '';
+          
+          window.entrancePinMode = false;
+          currentEntranceRow = null;
+          
+          // Reset checkbox for next use
+          document.getElementById('flagGpsForReview').checked = false;
+          
+          mapModal.hide();
+          showFeedback(flagForReview ? 'Location set (flagged for review)' : 'Entrance location set');
+        } else {
+          // Fallback - shouldn't happen with new system but just in case
+          mapModal.hide();
+          showFeedback('Location set');
+        }
+      }
+    }
+
+    // --- Overview Map Functions ---
+    function initializeOverviewMap() {
+      const container = document.getElementById('overviewMapContainer');
+      
+      if (overviewMap) {
+        overviewMap.invalidateSize();
+        updateOverviewMapMarkers();
+        return;
+      }
+
+      // Default center
+      let defaultLat = 39.8283;
+      let defaultLng = -98.5795;
+      let defaultZoom = 4;
+
+      if (userLocation) {
+        defaultLat = userLocation.lat;
+        defaultLng = userLocation.lng;
+        defaultZoom = 10;
+      }
+
+      overviewMap = L.map('overviewMapContainer').setView([defaultLat, defaultLng], defaultZoom);
+
+      // Define tile layers
+      window.overviewMapLayers = {
+        street: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19
+        }),
+        satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '© Esri, Maxar, Earthstar Geographics',
+          maxZoom: 19
+        })
+      };
+
+      window.overviewMapLayers.street.addTo(overviewMap);
+      window.currentOverviewLayer = 'street';
+
+      updateOverviewMapMarkers();
+    }
+
+    function setOverviewMapLayer(layerType) {
+      if (!overviewMap || !window.overviewMapLayers) return;
+      
+      if (window.currentOverviewLayer && window.overviewMapLayers[window.currentOverviewLayer]) {
+        overviewMap.removeLayer(window.overviewMapLayers[window.currentOverviewLayer]);
+      }
+      
+      window.overviewMapLayers[layerType].addTo(overviewMap);
+      window.currentOverviewLayer = layerType;
+      
+      document.getElementById('overviewLayerStreet').classList.toggle('active', layerType === 'street');
+      document.getElementById('overviewLayerSatellite').classList.toggle('active', layerType === 'satellite');
+    }
+
+    function updateOverviewMapMarkers() {
+      if (!overviewMap) return;
+
+      // Clear existing markers
+      if (window.overviewMarkers) {
+        window.overviewMarkers.forEach(m => overviewMap.removeLayer(m));
+      }
+      window.overviewMarkers = [];
+
+      // Color map for facility types
+      const typeColors = {
+        'hospital': '#0d6efd',
+        'clinic': '#198754',
+        'nursing-home': '#ffc107',
+        'urgent-care': '#dc3545',
+        'dialysis': '#6f42c1',
+        'mental-health': '#6610f2',
+        'rehab': '#d63384',
+        'other': '#6c757d'
+      };
+
+      const bounds = [];
+
+      facilities.forEach(f => {
+        if (f.latitude && f.longitude) {
+          const color = typeColors[f.type] || '#6c757d';
+          
+          const marker = L.circleMarker([f.latitude, f.longitude], {
+            radius: 8,
+            fillColor: color,
+            color: '#fff',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.8
+          }).addTo(overviewMap);
+
+          // Popup with facility info
+          const popupContent = `
+            <strong>${escapeHtml(f.name)}</strong>
+            ${f.nickname ? `<br><em>${escapeHtml(f.nickname)}</em>` : ''}
+            <br><small>${escapeHtml(f.address)}</small>
+            <br><a href="#" onclick="overviewMapModal.hide(); setTimeout(() => openFacilityModal(${f.id}), 300); return false;">Edit</a>
+          `;
+          marker.bindPopup(popupContent);
+
+          window.overviewMarkers.push(marker);
+          bounds.push([f.latitude, f.longitude]);
+        }
+      });
+
+      // Fit map to show all markers
+      if (bounds.length > 0) {
+        if (bounds.length === 1) {
+          overviewMap.setView(bounds[0], 14);
+        } else {
+          overviewMap.fitBounds(bounds, { padding: [30, 30] });
+        }
+      }
+    }
+
+    // --- Bulk Add Functions ---
+    function previewBulkAdd() {
+      const input = document.getElementById('bulkAddInput').value;
+      const defaultType = document.getElementById('bulkDefaultType').value;
+      const container = document.getElementById('bulkPreviewContainer');
+      const list = document.getElementById('bulkPreviewList');
+      const countBadge = document.getElementById('bulkPreviewCount');
+      const confirmBtn = document.getElementById('bulkAddConfirmBtn');
+
+      // Parse input - one facility per line
+      const lines = input.split('\n')
+        .map(line => line.trim())
+        .filter(line => line.length > 0);
+
+      if (lines.length === 0) {
+        container.style.display = 'none';
+        confirmBtn.disabled = true;
+        bulkFacilitiesToAdd = [];
+        return;
+      }
+
+      // Create facility objects
+      bulkFacilitiesToAdd = lines.map((name, index) => ({
+        tempId: index,
+        name: name,
+        type: defaultType,
+        address: 'Address TBD'
+      }));
+
+      // Render preview
+      list.innerHTML = bulkFacilitiesToAdd.map(f => `
+        <div class="bulk-preview-item" data-temp-id="${f.tempId}">
+          <span>${escapeHtml(f.name)}</span>
+          <select class="form-select form-select-sm" onchange="updateBulkType(${f.tempId}, this.value)">
+            <option value="hospital" ${f.type === 'hospital' ? 'selected' : ''}>Hospital</option>
+            <option value="clinic" ${f.type === 'clinic' ? 'selected' : ''}>Clinic</option>
+            <option value="nursing-home" ${f.type === 'nursing-home' ? 'selected' : ''}>Nursing Home</option>
+            <option value="urgent-care" ${f.type === 'urgent-care' ? 'selected' : ''}>Urgent Care</option>
+            <option value="dialysis" ${f.type === 'dialysis' ? 'selected' : ''}>Dialysis</option>
+            <option value="mental-health" ${f.type === 'mental-health' ? 'selected' : ''}>Mental Health</option>
+            <option value="rehab" ${f.type === 'rehab' ? 'selected' : ''}>Rehab</option>
+            <option value="other" ${f.type === 'other' ? 'selected' : ''}>Other</option>
+          </select>
+        </div>
+      `).join('');
+
+      countBadge.textContent = bulkFacilitiesToAdd.length;
+      container.style.display = 'block';
+      confirmBtn.disabled = false;
+    }
+
+    function updateBulkType(tempId, newType) {
+      const facility = bulkFacilitiesToAdd.find(f => f.tempId === tempId);
+      if (facility) {
+        facility.type = newType;
+      }
+    }
+
+    function confirmBulkAdd() {
+      if (bulkFacilitiesToAdd.length === 0) return;
+
+      let added = 0;
+      bulkFacilitiesToAdd.forEach(f => {
+        try {
+          db.run(`
+            INSERT INTO facilities (name, type, address)
+            VALUES (?, ?, ?)
+          `, [f.name, f.type, f.address]);
+          added++;
+        } catch (error) {
+          console.error('Error adding facility:', f.name, error);
+        }
+      });
+
+      saveDatabase();
+      loadFacilities();
+      bulkAddModal.hide();
+      showFeedback(`Added ${added} facilities. Click each to add details.`);
+    }
+
+    function resetBulkAdd() {
+      document.getElementById('bulkAddInput').value = '';
+      document.getElementById('bulkPreviewContainer').style.display = 'none';
+      document.getElementById('bulkPreviewList').innerHTML = '';
+      document.getElementById('bulkAddConfirmBtn').disabled = true;
+      bulkFacilitiesToAdd = [];
+    }
+  </script>
+</body>
+
+</html>
